@@ -214,3 +214,48 @@ button { transition: transform .15s ease, background-color .2s ease, box-shadow 
 button:active:not(:disabled) { transform: scale(.96); }
 :focus-visible { outline: 3px solid #e8b923; outline-offset: 2px; }
 @media (prefers-reduced-motion: reduce) { button { transition: none; } button:active:not(:disabled) { transform: none; } }
+
+/* ---------------------------------------------------------------------------
+   Kartu album bertumpuk (galeri): 3 foto menyebar saat disentuh / hover.
+   Hanya transform & opacity, 150-500 ms, hormati prefers-reduced-motion.
+--------------------------------------------------------------------------- */
+.album-stack { position: relative; }
+.album-stack .stack-photo {
+  position: absolute;
+  inset: 0.75rem; /* 12 px di dalam bingkai tint, selaras padding kartu */
+  border-radius: 1rem;
+  overflow: hidden;
+  background: var(--color-softblue);
+  box-shadow: var(--shadow-card);
+  transition: transform 0.3s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.3s ease;
+  will-change: transform;
+}
+.album-stack .stack-photo img { width: 100%; height: 100%; object-fit: cover; }
+.album-stack .stack-photo:nth-child(1) { transform: rotate(-4deg) translate(-6px, 4px); opacity: 0.9; }
+.album-stack .stack-photo:nth-child(2) { transform: rotate(2deg) translate(5px, 2px); opacity: 0.95; }
+.album-stack .stack-photo:nth-child(3) { transform: rotate(0deg) translate(0, 0); }
+.album-stack:hover .stack-photo, .album-stack:focus-visible .stack-photo, .album-stack:active .stack-photo, .album-stack.is-spread .stack-photo {
+  transform: none;
+}
+.album-stack:hover .stack-photo:nth-child(1), .album-stack:active .stack-photo:nth-child(1), .album-stack.is-spread .stack-photo:nth-child(1) { transform: rotate(-10deg) translate(-14px, -4px); }
+.album-stack:hover .stack-photo:nth-child(2), .album-stack:active .stack-photo:nth-child(2), .album-stack.is-spread .stack-photo:nth-child(2) { transform: rotate(8deg) translate(13px, -2px); }
+.album-stack:hover .stack-photo:nth-child(3), .album-stack:active .stack-photo:nth-child(3), .album-stack.is-spread .stack-photo:nth-child(3) { transform: translateY(-8px); }
+
+/* ---------------------------------------------------------------------------
+   Kontras tinggi (aksesibilitas) — kelas .hc pada <html>, tombol di SiteControls.
+--------------------------------------------------------------------------- */
+.hc { color-scheme: light; }
+.hc body { background-color: #FFFFFF; color: #0B1220; }
+.hc .text-slate-600, .hc .text-slate-500, .hc .text-muted { color: #374151 !important; }
+.hc .text-slate-400 { color: #4B5563 !important; }
+.hc .border-line, .hc .border-line\/70, .hc .border-line\/80 { border-color: #64748B !important; }
+.hc .text-navy { color: #0A2A52 !important; }
+.hc a { text-underline-offset: 3px; }
+.hc .bg-white\/90, .hc .bg-white\/80, .hc .bg-white\/70 { background-color: #FFFFFF !important; }
+.hc .prose-school { color: #1F2937 !important; }
+.hc .text-white\/70, .hc .text-white\/60, .hc .text-white\/50 { color: #E5E7EB !important; }
+
+/* Tombol WhatsApp melayang: denyut lembut sekali per 6 detik (bukan terus-menerus). */
+.wa-float { animation: waPulse 6s ease-in-out 2s infinite; }
+@keyframes waPulse { 0%, 88%, 100% { box-shadow: 0 10px 28px -14px rgba(18, 53, 91, 0.45); } 92% { box-shadow: 0 0 0 12px rgba(37, 211, 102, 0.18); } }
+@media (prefers-reduced-motion: reduce) { .wa-float { animation: none; } }

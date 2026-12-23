@@ -1,6 +1,6 @@
 // Server-side identity + authorisation. Default deny: a request has no permissions
 // unless an explicit grant exists in role_permissions for one of the user's roles.
-import supabase from '../db-client.js';
+import supabase from './db-client.js';
 
 export const STAFF_ROLES = [
   'super_admin', 'admin', 'kepala_sekolah', 'wakasek', 'operator',

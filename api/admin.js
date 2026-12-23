@@ -3,7 +3,7 @@
 // POST   { resource, action: 'create'|'bulk'|'reorder', ... }
 // PUT    { resource, id, ...fields }
 // DELETE { resource, id }  or { resource, action:'bulk', ids:[...] }
-import supabase from './db-client.js';
+import supabase from './_lib/db-client.js';
 import { getAuth, can } from './_lib/auth.js';
 import { RESOURCES, READONLY, UPDATED_AT_TABLES } from './_lib/resources.js';
 import { setCors, clean, sanitizeHtml, slugify, writeAudit, isSafeUrl, fail } from './_lib/http.js';
@@ -84,6 +84,18 @@ export default async function handler(req, res) {
 
     if (req.method === 'GET') {
       if (!can(ctx, def.perm)) return fail(res, 403, 'Akses ditolak untuk resource ini.');
+      // Ringkasan sumber info SPMB ("Tahu sekolah ini dari mana?") untuk grafik admin.
+      if (resource === 'ppdb_registrations' && req.query.op === 'summary') {
+        const { data: rows, error: sumErr } = await supabase.from('ppdb_registrations').select('source_info').limit(20000);
+        if (sumErr) throw sumErr;
+        const counts = new Map();
+        for (const r of rows || []) {
+          const key = (r.source_info || '').trim().slice(0, 60) || 'Tidak diisi';
+          counts.set(key, (counts.get(key) || 0) + 1);
+        }
+        const sources = [...counts.entries()].sort((a, b) => b[1] - a[1]).map(([label, value]) => ({ label, value }));
+        return res.status(200).json({ data: sources, total: (rows || []).length });
+      }
       if (req.query.id) {
         const { data, error } = await supabase.from(def.table).select('*').eq('id', req.query.id).maybeSingle();
         if (error) throw error;

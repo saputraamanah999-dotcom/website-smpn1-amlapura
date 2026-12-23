@@ -1,6 +1,6 @@
 // User, role and permission administration. Every mutation requires an explicit
 // permission (users.manage / roles.manage) and is written to audit_logs.
-import supabase from './db-client.js';
+import supabase from './_lib/db-client.js';
 import { getAuth, can, ALL_ROLES } from './_lib/auth.js';
 import { PERMISSIONS, PERMISSION_KEYS, ROLE_LABELS } from './_lib/permissions.js';
 import { setCors, clean, writeAudit, fail, rateLimit, getIp } from './_lib/http.js';

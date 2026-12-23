@@ -75,6 +75,16 @@ export const RESOURCES = {
   gallery_items: { table: 'gallery_items', perm: 'galleries.manage', cols: { gallery_id: T.int, media_url: T.text, caption: T.text, alt_text: T.text, sort_order: T.int }, req: ['gallery_id', 'media_url'], search: ['caption'], order: 'sort_order', asc: true },
   documents: { table: 'documents', perm: 'documents.manage', cols: { title: T.text, description: T.text, category: T.text, file_url: T.text, file_size: T.text, file_type: T.text, version: T.text, is_published: T.bool }, req: ['title', 'file_url'], search: ['title', 'category'], order: 'created_at', publishCol: 'is_published' },
   links: { importable: true, table: 'links', perm: 'links.manage', cols: { label: T.text, url: T.text, category: T.text, icon: T.text, sort_order: T.int, is_published: T.bool, checked_at: T.date }, req: ['label', 'url'], search: ['label', 'category'], order: 'sort_order', asc: true, publishCol: 'is_published' },
+  alumni: {
+    table: 'alumni', perm: 'profile.manage',
+    cols: { name: T.text, graduation_year: T.int, education_after: T.text, occupation: T.text, organization: T.text, photo_url: T.text, story: T.html, sort_order: T.int, is_published: T.bool },
+    req: ['name'], search: ['name', 'education_after', 'occupation'], order: 'sort_order', asc: true, publishCol: 'is_published',
+  },
+  found_items: {
+    table: 'found_items', perm: 'operations.manage',
+    cols: { title: T.text, description: T.html, location: T.text, photo_url: T.text, status: T.text, occurred_on: T.date, contact_hint: T.text, is_published: T.bool },
+    req: ['title'], search: ['title', 'location'], order: 'updated_at', publishCol: 'is_published',
+  },
   livestreams: { table: 'livestreams', perm: 'services_queue.manage', cols: { title: T.text, description: T.html, platform: T.text, embed_url: T.text, poster_url: T.text, scheduled_at: T.date, status: T.text, is_published: T.bool }, req: ['title'], search: ['title'], order: 'scheduled_at', publishCol: 'is_published' },
   public_information: { table: 'public_information', perm: 'services_queue.manage', cols: { title: T.text, category: T.text, description: T.text, file_url: T.text, year: T.text, is_published: T.bool }, req: ['title'], search: ['title', 'category'], order: 'created_at', publishCol: 'is_published' },
   books: { importable: true, table: 'books', perm: 'library.manage', cols: { title: T.text, author: T.text, publisher: T.text, year: T.text, isbn: T.text, category_id: T.int, cover_url: T.text, language: T.text, summary: T.text, shelf: T.text, inventory_code: T.text, total_copies: T.int, available_copies: T.int, is_published: T.bool }, req: ['title'], search: ['title', 'author', 'isbn', 'inventory_code'], order: 'created_at', publishCol: 'is_published' },

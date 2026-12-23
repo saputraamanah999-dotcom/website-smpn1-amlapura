@@ -1,6 +1,6 @@
 // Public, read-only content API. Only published rows are ever returned.
 // GET /api/content?resource=home|pages|news|...  (see switch below)
-import supabase from './db-client.js';
+import supabase from './_lib/db-client.js';
 import { setCors, clean, fail } from './_lib/http.js';
 
 const nowIso = () => new Date().toISOString();
@@ -280,6 +280,36 @@ export default async function handler(req, res) {
           return res.status(200).json({ data, items: items || [] });
         }
         const out = await paged('galleries', { page, limit, order: 'sort_order', asc: true, search, searchCols: ['title', 'category'], filters: [['is_published', true]] });
+        // Jumlah foto nyata + 3 foto pertama untuk kartu bertumpuk di halaman galeri.
+        const ids = out.data.map((g) => g.id);
+        if (ids.length) {
+          const { data: rows, error: itemsErr } = await supabase.from('gallery_items').select('gallery_id,media_url').in('gallery_id', ids).order('sort_order', { ascending: true });
+          if (itemsErr) throw itemsErr;
+          const per = new Map();
+          const counts = new Map();
+          for (const r of rows || []) {
+            const arr = per.get(r.gallery_id) || [];
+            if (arr.length < 3) arr.push(r.media_url);
+            per.set(r.gallery_id, arr);
+            counts.set(r.gallery_id, (counts.get(r.gallery_id) || 0) + 1);
+          }
+          for (const g of out.data) {
+            g.photo_urls = per.get(g.id) || [];
+            g.photo_count = counts.get(g.id) || 0;
+          }
+        }
+        return res.status(200).json(out);
+      }
+
+      case 'alumni': {
+        // Profil alumni (tabel baru, migrasi v5). Tanpa data = array kosong.
+        const out = await paged('alumni', { page, limit, order: 'graduation_year', asc: false, search, searchCols: ['name', 'education_after', 'occupation'], filters: [['is_published', true]] });
+        return res.status(200).json(out);
+      }
+
+      case 'found_items': {
+        // Barang hilang / ditemukan (tabel baru, migrasi v5).
+        const out = await paged('found_items', { page, limit, order: 'updated_at', asc: false, search, searchCols: ['title', 'location'], filters: [['is_published', true]] });
         return res.status(200).json(out);
       }
 

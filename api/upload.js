@@ -3,7 +3,7 @@
 // GET  ?sign=<path>  -> temporary signed URL (staff only)
 // DELETE ?id=<media_files.id> -> usage-checked delete (media.manage)
 import sharp from 'sharp';
-import supabase from './db-client.js';
+import supabase from './_lib/db-client.js';
 import { getAuth, can } from './_lib/auth.js';
 import { setCors, clean, getIp, rateLimit, randomCode, slugify, writeAudit, fail } from './_lib/http.js';
 

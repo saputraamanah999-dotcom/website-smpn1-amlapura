@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useSite, type MenuItem } from '../contexts/SiteContext';
+import { useFetch } from '../lib/hooks';
 import Icon from './Icon';
 import AnnouncementCenter from './AnnouncementCenter';
 import SiteLogo from './SiteLogo';
@@ -124,6 +125,26 @@ export default function PublicLayout() {
     navigate(`/cari?q=${encodeURIComponent(term)}`);
   };
 
+  // Statistik pengunjung nyata (endpoint publik tanpa PII). Gagal = tampil keterangan.
+  const statsRes = useFetch<any>('/api/stats');
+  const stats = statsRes.data;
+
+  // Situs terkait dari Pengaturan (JSON array). Hanya tautan https yang valid.
+  const terkait = useMemo<{ label: string; url: string }[]>(() => {
+    let arr: any[] = [];
+    try { arr = JSON.parse(settings.situs_terkait || '[]'); } catch { arr = []; }
+    if (!Array.isArray(arr)) arr = [];
+    return arr.filter((s) => s && typeof s.url === 'string' && /^https:\/\//.test(s.url) && typeof s.label === 'string' && s.label.trim()).slice(0, 8)
+      .map((s) => ({ label: s.label.trim(), url: s.url }));
+  }, [settings.situs_terkait]);
+
+  // Kartu Facebook resmi (plugin Page). Mati/URL salah = tidak dirender sama sekali.
+  const fbUrl = (settings.fb_page_url || '').trim();
+  const fbOn = settings.fb_plugin_aktif !== 'tidak' && /^https:\/\/(www\.)?facebook\.com\/./.test(fbUrl);
+
+  // Tombol WhatsApp melayang: nomor valid + sakelar aktif dari Pengaturan.
+  const waUrl = (settings.whatsapp || '').replace(/\D/g, '').length >= 8 && settings.whatsapp_aktif === 'ya' ? (settings.whatsapp || '').replace(/\D/g, '') : '';
+
   const portalTarget = me?.isStaff ? '/admin' : '/portal';
   const portalLabel = me?.isStaff ? 'Admin' : 'Portal';
 
@@ -241,6 +262,7 @@ export default function PublicLayout() {
                     { to: '/informasi/ppid', icon: 'file-search', label: 'PPID' },
                     { to: '/informasi/pengaduan', icon: 'message-square-warning', label: 'Pengaduan' },
                     { to: '/kontak', icon: 'mail', label: 'Kontak' },
+                    { to: '/kalender', icon: 'calendar-days', label: 'Kalender Akademik' },
                   ].map((l) => (
                     <li key={l.to}>
                       <Link to={l.to} className="flex min-h-11 items-center gap-2.5 rounded-xl px-3 py-2.5 text-sm font-medium text-slate-600 hover:bg-white hover:text-navy">
@@ -254,6 +276,10 @@ export default function PublicLayout() {
                     </a>
                   </li>
                 </ul>
+              </div>
+              <div className="mt-4 px-3">
+                <p className="pb-2 text-[10.5px] font-bold uppercase tracking-[0.16em] text-academic">Media Sosial Resmi</p>
+                <SocialLinks className="flex" />
               </div>
               <p className="mt-4 flex items-center justify-center gap-2 px-3 text-center text-[11.5px] font-semibold text-muted">
                 <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-gold" /> Situs resmi {settings.school_name || 'SMP NEGERI 1 AMLAPURA'}
@@ -365,6 +391,69 @@ export default function PublicLayout() {
               </div>
             </div>
           </div>
+
+          {/* Pita statistik, situs terkait, dan kartu Facebook (angka nyata dari analytics) */}
+          <div className="mt-12 grid gap-8 border-t border-white/10 pt-8 lg:grid-cols-[1.1fr_1fr_1.1fr]">
+            <div>
+              <h3 className="text-[11px] font-bold uppercase tracking-[0.18em] text-gold">Statistik</h3>
+              {stats ? (
+                <dl className="mt-4 grid grid-cols-2 gap-x-6 gap-y-3 text-sm">
+                  <div>
+                    <dt className="text-white/50">Pengunjung hari ini</dt>
+                    <dd className="mt-0.5 font-bold text-white">{stats.today?.visitors ?? 0}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-white/50">Total pengunjung</dt>
+                    <dd className="mt-0.5 font-bold text-white">{stats.total?.visitors ?? 0}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-white/50">Kunjungan hari ini</dt>
+                    <dd className="mt-0.5 font-bold text-white">{stats.today?.page_views ?? 0}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-white/50">Total kunjungan</dt>
+                    <dd className="mt-0.5 font-bold text-white">{stats.total?.page_views ?? 0}</dd>
+                  </div>
+                  <div className="col-span-2">
+                    <dt className="inline-flex items-center gap-1.5 text-white/50">Pengunjung daring <span className="h-1.5 w-1.5 rounded-full bg-emerald-400" /></dt>
+                    <dd className="mt-0.5 font-bold text-white">{stats.online ?? 0}</dd>
+                  </div>
+                </dl>
+              ) : (
+                <p className="mt-4 text-sm text-white/50">Statistik pengunjung akan tampil setelah layanan analytics aktif. Angka tidak pernah dipalsukan.</p>
+              )}
+            </div>
+            <div>
+              <h3 className="text-[11px] font-bold uppercase tracking-[0.18em] text-gold">Situs Terkait</h3>
+              <ul className="mt-4 space-y-2.5 text-sm">
+                {terkait.map((s) => (
+                  <li key={s.url}>
+                    <a href={s.url} target="_blank" rel="noopener noreferrer" className="transition-colors hover:text-white">{s.label}</a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+            {fbOn && (
+              <div>
+                <h3 className="text-[11px] font-bold uppercase tracking-[0.18em] text-gold">Facebook</h3>
+                <div className="mt-4 overflow-hidden rounded-2xl border border-white/15 bg-white">
+                  <iframe
+                    title={`Halaman Facebook ${settings.school_name || 'SMP Negeri 1 Amlapura'}`}
+                    src={`https://www.facebook.com/plugins/page.php?href=${encodeURIComponent(fbUrl)}&tabs=timeline&width=340&height=500&small_header=false&adapt_container_width=true&hide_cover=false&show_facepile=true`}
+                    width={340}
+                    height={500}
+                    style={{ border: 'none', overflow: 'hidden', width: '100%' }}
+                    scrolling="no"
+                    allow="encrypted-media"
+                    loading="lazy"
+                    referrerPolicy="strict-origin-when-cross-origin"
+                  />
+                </div>
+                <p className="mt-2 text-xs text-white/50">Kartu resmi dari Facebook. Ikuti halaman untuk pembaruan kegiatan sekolah.</p>
+              </div>
+            )}
+          </div>
+
           <div className="mt-12 flex flex-col gap-3 border-t border-white/10 pt-6 text-xs text-white/50 md:flex-row md:items-center md:justify-between">
             <div>
               <p className="flex items-center gap-2 font-semibold text-white/80"><span className="h-1.5 w-1.5 rounded-full bg-gold" /> Situs resmi {settings.school_name || 'SMP NEGERI 1 AMLAPURA'}</p>
@@ -386,6 +475,22 @@ export default function PublicLayout() {
           </div>
         </div>
       </footer>
+
+      {/* Tombol WhatsApp resmi (aktif dari Pengaturan; nomor kosong = disembunyikan) */}
+      {waUrl && (
+        <a
+          href={`https://wa.me/${waUrl}?text=${encodeURIComponent('Halo, saya ingin bertanya kepada pengelola situs sekolah.')}`}
+          target="_blank"
+          rel="noopener noreferrer"
+          aria-label="Hubungi sekolah melalui WhatsApp"
+          className="wa-float fixed right-4 z-40 flex h-14 w-14 items-center justify-center rounded-full bg-[#25D366] text-white shadow-[var(--shadow-card)] transition-transform hover:scale-105 md:right-6"
+          style={{ bottom: 'calc(env(safe-area-inset-bottom, 0px) + 5.5rem)' }}
+        >
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" className="h-7 w-7">
+            <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.347-.347.52-.52.174-.174.232-.298.347-.497.116-.199.058-.372-.006-.521-.064-.148-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.872.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" />
+          </svg>
+        </a>
+      )}
 
       {/* Mobile floating bottom navigation */}
       <nav className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 md:hidden" aria-label="Navigasi cepat">

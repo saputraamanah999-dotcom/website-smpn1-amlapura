@@ -1,7 +1,7 @@
 // OSIS chair election (NO online voting). An authorised admin simply appoints
 // one of the published candidates as Chair; the public OSIS page then shows the
 // official profile instead of the candidate posters. Candidate data is kept.
-import supabase from './db-client.js';
+import supabase from './_lib/db-client.js';
 import { getAuth, can } from './_lib/auth.js';
 import { setCors, clean, writeAudit, fail } from './_lib/http.js';
 

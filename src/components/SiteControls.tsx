@@ -26,6 +26,13 @@ export default function SiteControls() {
       return false;
     }
   });
+  const [hc, setHc] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('smpn1_contrast') === 'high';
+    } catch {
+      return false;
+    }
+  });
 
   useEffect(() => {
     document.documentElement.classList.toggle('dark', dark);
@@ -35,6 +42,15 @@ export default function SiteControls() {
       /* ignore */
     }
   }, [dark]);
+
+  useEffect(() => {
+    document.documentElement.classList.toggle('hc', hc);
+    try {
+      localStorage.setItem('smpn1_contrast', hc ? 'high' : 'normal');
+    } catch {
+      /* ignore */
+    }
+  }, [hc]);
 
   useEffect(() => {
     const found = SCALES.find((s) => s.key === scale) || SCALES[1];
@@ -92,6 +108,15 @@ export default function SiteControls() {
         title={dark ? 'Beralih ke mode terang' : 'Beralih ke mode gelap'}
       >
         <Icon name={dark ? 'sun' : 'moon'} className="h-4 w-4" /> {dark ? 'Mode terang' : 'Mode gelap'}
+      </button>
+      <button
+        type="button"
+        onClick={() => setHc((v) => !v)}
+        aria-pressed={hc}
+        className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-white/15 px-3 text-[12px] font-semibold text-white/80 transition-colors hover:bg-white/10"
+        title={hc ? 'Matikan kontras tinggi' : 'Perbesar kontras teks untuk keterbacaan'}
+      >
+        <Icon name="contrast" className="h-4 w-4" /> Kontras tinggi
       </button>
       {installEvent && !installed && (
         <button type="button" onClick={install} className="inline-flex min-h-11 items-center gap-1.5 rounded-xl border border-gold/40 bg-gold/15 px-3 text-[12px] font-semibold text-gold hover:bg-gold/25">

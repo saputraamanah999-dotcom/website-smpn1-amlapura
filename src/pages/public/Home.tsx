@@ -53,7 +53,7 @@ function HomeSkeleton() {
 }
 
 /* --------------------------------- Hero slider -------------------------------- */
-function HeroSlider({ slides, settings }: { slides: any[]; settings: Record<string, string> }) {
+function HeroSlider({ slides, settings, teachers = [] }: { slides: any[]; settings: Record<string, string>; teachers?: any[] }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
   const touchX = useRef<number | null>(null);
@@ -79,6 +79,9 @@ function HeroSlider({ slides, settings }: { slides: any[]; settings: Record<stri
     { label: 'Kurikulum', value: settings.curriculum },
     { label: 'Jam Layanan', value: settings.office_hours },
   ].filter((f) => (f.value || '').trim());
+  const principalPhoto = (settings.principal_photo || '').trim();
+  const principalName = (settings.principal_name || '').trim();
+  const teacherPhotos = teachers.filter((t: any) => t && t.photo_url).slice(0, 4);
 
   return (
     <section
@@ -130,7 +133,29 @@ function HeroSlider({ slides, settings }: { slides: any[]; settings: Record<stri
             </div>
           </div>
 
-          {facts.length >= 2 && (
+          {principalPhoto ? (
+            /* Kartu Kepala Sekolah + kolase guru (mengikuti referensi smkn1denpasar) —
+               hanya tampil bila foto resmi sudah diunggah admin; tanpa foto = kartu fakta. */
+            <div className="hidden lg:block" aria-hidden={false}>
+              <figure className="rise glass-dark relative rounded-[2rem] p-3">
+                <img src={principalPhoto} alt={`Kepala Sekolah ${settings.school_name || 'SMP Negeri 1 Amlapura'}`} className="aspect-[4/5] w-full rounded-[1.5rem] object-cover" loading="lazy" />
+                <figcaption className="mt-3 rounded-2xl bg-navy-deep/70 px-4 py-3 text-center">
+                  <span className="text-[11px] font-bold uppercase tracking-[0.2em] text-gold">Kepala Sekolah</span>
+                  <span className="mt-1 block font-display text-[17px] font-bold text-white">{principalName || 'Kepala Sekolah'}</span>
+                </figcaption>
+              </figure>
+              {teacherPhotos.length >= 4 && (
+                <div className="glass-dark mt-3 rounded-[1.5rem] p-3">
+                  <div className="grid grid-cols-4 gap-2">
+                    {teacherPhotos.slice(0, 4).map((t) => (
+                      <img key={t.id} src={t.photo_url} alt={t.full_name} title={t.full_name} className="aspect-square w-full rounded-xl object-cover" loading="lazy" />
+                    ))}
+                  </div>
+                  <p className="mt-2 text-center text-[11.5px] font-semibold text-white/70">Guru &amp; tenaga kependidikan SMP Negeri 1 Amlapura</p>
+                </div>
+              )}
+            </div>
+          ) : facts.length >= 2 ? (
             <dl className="glass-dark hidden rounded-3xl p-5 sm:p-6 lg:grid lg:grid-cols-2 lg:gap-3">
               {facts.map((f) => (
                 <div key={f.label} className="rounded-2xl border border-white/10 bg-white/5 px-4 py-3">
@@ -139,7 +164,7 @@ function HeroSlider({ slides, settings }: { slides: any[]; settings: Record<stri
                 </div>
               ))}
             </dl>
-          )}
+          ) : null}
         </div>
       </div>
 
@@ -283,6 +308,11 @@ export default function Home() {
   const bannerImages = (siteBanners || []).filter((b: any) => b.display_type === 'banner_image' && b.image_url).slice(0, lim('banner_images', 3));
   const spmbImage = (settings.spmb_banner_image || '').trim();
   const spmbOn = on('spmb_card') && settings.spmb_banner_enabled !== 'false' && !!settings.spmb_banner_title;
+  const ctaBlokOn = settings.cta_blok_aktif !== 'tidak' && !!settings.cta_blok_judul;
+  const ctaBlokJudul = settings.cta_blok_judul || 'Bingung Memilih Sekolah?';
+  const ctaBlokDeskripsi = settings.cta_blok_deskripsi || 'Kami membantu Anda menemukan sekolah yang sesuai. Temukan minat, asah kemampuan, dan gali potensi Anda bersama kami.';
+  const ctaBlokLabel = settings.cta_blok_label || 'Daftar Sekarang';
+  const ctaBlokFoto = (settings.cta_blok_foto || '').trim();
   const contactTiles = [
     { icon: 'map-pin', label: 'Alamat', value: settings.address },
     { icon: 'phone', label: 'Telepon', value: settings.phone },
@@ -318,7 +348,7 @@ export default function Home() {
       <Seo title="SMP Negeri 1 Amlapura — Portal Resmi Sekolah" description={settings.tagline || 'Portal resmi SMP Negeri 1 Amlapura: informasi, layanan, berita, galeri, perpustakaan, dan portal warga sekolah.'} image={settings.hero_image || undefined} jsonLd={jsonLd} />
 
       {/* 1. HERO SLIDER (full screen) */}
-      {on('hero') && <HeroSlider slides={slides.slice(0, lim('hero', 6) || 6)} settings={settings} />}
+      {on('hero') && <HeroSlider slides={slides.slice(0, lim('hero', 6) || 6)} settings={settings} teachers={teachers} />}
 
       {/* 2. QUICK SERVICES — clean row, not boxed cards */}
       {on('quicklinks') && (
@@ -471,6 +501,36 @@ export default function Home() {
                   <li key={x} className="flex items-start gap-2"><Icon name="check" className="mt-0.5 h-4 w-4 shrink-0 text-academic" /> {x}</li>
                 ))}
               </ul>
+            </div>
+          </div>
+        </section>
+      )}
+
+      {/* 6b. BLOK AJAKAN "BINGUNG MEMILIH SEKOLAH?" — referensi SMP Nasional Denpasar.
+             Judul, deskripsi, foto, dan tombol diatur admin (Pengaturan → Beranda). */}
+      {ctaBlokOn && (
+        <section className="container-school py-8 sm:py-10" aria-label="Ajakan memilih sekolah" data-reveal>
+          <div className="relative grid overflow-hidden rounded-[2rem] bg-navy-deep shadow-[var(--shadow-lift)] lg:grid-cols-[0.9fr_1.1fr]">
+            <div className="absolute inset-0 bg-[radial-gradient(700px_340px_at_85%_20%,rgba(232,185,35,0.22),transparent_60%),linear-gradient(118deg,#0A2038_0%,#12355B_100%)]" aria-hidden="true" />
+            <div className="hero-ornament pointer-events-none absolute inset-y-0 right-0 hidden w-[42%] opacity-70 lg:block" aria-hidden="true" />
+            <div className="relative hidden items-center justify-center p-6 lg:flex">
+              {ctaBlokFoto ? (
+                <img src={ctaBlokFoto} alt="Kegiatan siswa SMP Negeri 1 Amlapura" className="aspect-[4/3] w-full max-w-md rounded-[1.5rem] object-cover shadow-2xl" loading="lazy" />
+              ) : (
+                <div className="hero-ornament flex aspect-[4/3] w-full max-w-md items-center justify-center rounded-[1.5rem] border border-white/15 bg-white/5" aria-hidden="true">
+                  <span className="font-display text-6xl font-black text-gold/80">S</span>
+                </div>
+              )}
+            </div>
+            <div className="relative p-6 sm:p-9 lg:p-10">
+              <h2 className="text-balance font-display text-[26px] font-bold leading-tight text-white sm:text-[36px]">{ctaBlokJudul}</h2>
+              <p className="mt-3 max-w-xl text-[15.5px] leading-relaxed text-white/80">{ctaBlokDeskripsi}</p>
+              <div className="mt-6 flex flex-wrap gap-2.5">
+                <LinkButton to="/spmb" variant="gold" size="lg" onClick={() => track('cta_click', { meta: { label: 'Blok Bingung memilih sekolah' } })}>
+                  {ctaBlokLabel} <Icon name="arrow-right" className="h-4 w-4" />
+                </LinkButton>
+                <LinkButton to="/profil" variant="white" size="lg">Kenali Sekolah Kami</LinkButton>
+              </div>
             </div>
           </div>
         </section>

@@ -24,7 +24,7 @@ export function SiteProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     let alive = true;
     Promise.all([
-      get<{ data: Record<string, string> }>('/api/content?resource=site_settings').catch(() => ({ data: {} })),
+      get<{ data: Record<string, string> }>('/api/content?resource=site_settings').catch((): { data: Record<string, string> } => ({ data: {} })),
       get<{ data: MenuItem[] }>('/api/content?resource=navigation_menus').catch(() => ({ data: [] })),
       get<{ data: Banner[] }>('/api/content?resource=banners').catch(() => ({ data: [] })),
     ]).then(([s, m, b]) => {

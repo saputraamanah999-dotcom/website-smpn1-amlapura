@@ -1,7 +1,7 @@
 // Role-aware school portal API (siswa, orang tua/wali, guru, tendik/staff).
 // Every read is scoped to the caller's own identity; every write re-checks
 // ownership/assignment server-side (never trusts client state).
-import supabase from './db-client.js';
+import supabase from './_lib/db-client.js';
 import { getAuth, can, hasRole } from './_lib/auth.js';
 import { setCors, clean, sanitizeHtml, writeAudit, isSafeUrl, fail } from './_lib/http.js';
 

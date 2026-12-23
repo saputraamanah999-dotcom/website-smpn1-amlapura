@@ -53,15 +53,28 @@ export function Gallery() {
           <>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {(data?.data || []).map((g: any) => (
-                <Link key={g.id} to={`/galeri/${g.slug}`} className="group overflow-hidden rounded-3xl border border-line bg-white shadow-[var(--shadow-card)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[var(--shadow-lift)]">
-                  <div className="relative h-52 overflow-hidden bg-softblue">
-                    {g.cover_url ? <img src={g.cover_url} alt={g.title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" /> : <div className="flex h-full items-center justify-center text-academic"><Icon name="image" className="h-10 w-10 opacity-40" /></div>}
-                    <div className="absolute left-3 top-3"><Badge tone="navy" className="bg-white/90">{g.category || 'Galeri'}</Badge></div>
+                <Link key={g.id} to={`/galeri/${g.slug}`} className="group flex h-full flex-col overflow-hidden rounded-3xl border border-line bg-white shadow-[var(--shadow-card)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[var(--shadow-lift)]">
+                  {/* Kartu 3 foto bertumpuk ala polaroid; menyebar saat hover/disentuh; jumlah foto nyata dari API */}
+                  <div className="album-stack h-52 bg-tint p-3" aria-hidden="true">
+                    {(g.photo_urls || (g.cover_url ? [g.cover_url] : [])).slice(0, 3).map((url: string, i: number) => (
+                      <div key={i} className="stack-photo">
+                        <img src={url} alt="" loading="lazy" />
+                      </div>
+                    ))}
+                    {!(g.photo_urls || g.cover_url) && (
+                      <div className="flex h-full items-center justify-center text-academic"><Icon name="image" className="h-10 w-10 opacity-40" /></div>
+                    )}
                   </div>
-                  <div className="p-5">
-                    <p className="text-xs text-muted">{g.event_date ? fmtDate(g.event_date) : ''}{g.event_date && g.location ? ' · ' : ''}{g.location || ''}</p>
+                  <div className="relative -mt-14 flex-1 rounded-t-3xl border-t border-line bg-white px-5 pb-5 pt-4">
+                    <div className="flex items-center justify-between gap-2">
+                      <Badge tone="navy">{g.category || 'Galeri'}</Badge>
+                      <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-softblue px-2.5 py-1 text-[11.5px] font-bold text-academic">
+                        <Icon name="image" className="h-3.5 w-3.5" /> {(g.photo_count ?? 0)} FOTO
+                      </span>
+                    </div>
+                    <p className="mt-2.5 text-xs text-muted">{g.event_date ? fmtDate(g.event_date) : ''}{g.event_date && g.location ? ' · ' : ''}{g.location || ''}</p>
                     <h2 className="mt-1.5 line-clamp-2 text-[16.5px] font-bold leading-snug text-navy group-hover:text-academic">{g.title}</h2>
-                    <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-slate-600">{stripHtml(g.description, 130)}</p>
+                    <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-slate-600">{stripHtml(g.description, 110)}</p>
                     <span className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-semibold text-academic">Buka album <Icon name="arrow-right" className="h-4 w-4" /></span>
                   </div>
                 </Link>

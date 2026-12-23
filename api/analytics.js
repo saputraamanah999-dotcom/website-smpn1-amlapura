@@ -1,7 +1,7 @@
 // Privacy-aware visitor analytics.
 // POST /api/analytics  -> ingest one event (public, rate limited, no PII)
 // GET  /api/analytics?range=30 -> aggregated dashboard (analytics.view)
-import supabase from './db-client.js';
+import supabase from './_lib/db-client.js';
 import { getAuth, can } from './_lib/auth.js';
 import { setCors, clean, parseUA, getIp, rateLimit, fail } from './_lib/http.js';
 

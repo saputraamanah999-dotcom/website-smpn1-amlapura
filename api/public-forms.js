@@ -1,7 +1,7 @@
 // Public form submissions (no account required) + secure status tracking.
 // POST { form: 'complaint'|'guestbook'|'mading'|'contact'|'ppdb'|'info-request', ... }
 // GET  ?type=complaint|ppdb|info&code=...  (ppdb also requires birth_date)
-import supabase from './db-client.js';
+import supabase from './_lib/db-client.js';
 import { setCors, clean, sanitizeHtml, getIp, rateLimit, randomCode, slugify, fail } from './_lib/http.js';
 
 const YEAR = new Date().getFullYear();
@@ -138,15 +138,34 @@ export default async function handler(req, res) {
       const parentPhone = clean(b.parent_phone, 25);
       const address = clean(b.address, 400);
       const pathway = clean(b.pathway, 60) || 'Reguler';
+      // Pertanyaan "Tahu sekolah ini dari mana?" — disimpan untuk grafik sumber
+      // di panel admin. Opsional; jawaban "Lainnya" boleh memuat isian bebas.
+      const sourceInfo = clean(b.source_info, 120) || null;
       if (!fullName || !birthPlace || !birthDate || !schoolOrigin || !parentName || !address) return fail(res, 400, 'Lengkapi seluruh data wajib.');
       if (!/^[0-9]{10}$/.test(nisn || '')) return fail(res, 400, 'NISN harus terdiri dari 10 digit angka.');
       if (!validPhone(parentPhone)) return fail(res, 400, 'Nomor telepon wali tidak valid.');
       if (b.consent !== true) return fail(res, 400, 'Persetujuan pemrosesan data diperlukan.');
       const regNo = `${randomCode('SPMB', 4)}-${YEAR}-${randomCode('', 4)}`;
-      const { data: reg, error } = await supabase.from('ppdb_registrations').insert({
+      const baseRow = {
         registration_no: regNo, full_name: fullName, nisn, gender: clean(b.gender, 20), birth_place: birthPlace, birth_date: birthDate,
         school_origin: schoolOrigin, parent_name: parentName, parent_phone: parentPhone, address, pathway, status: 'submitted',
-      }).select('id,registration_no').single();
+      };
+      // Migrasi v5 menambah kolom source_info; sebelum migrasi dijalankan, pendaftaran
+      // tetap diterima (kolom dilewati otomatis bila belum ada).
+      let reg, error;
+      try {
+        const ins = await supabase.from('ppdb_registrations').insert({ ...baseRow, source_info: sourceInfo }).select('id,registration_no').single();
+        reg = ins.data; error = ins.error;
+      } catch (e) {
+        reg = null; error = e;
+      }
+      if (error) {
+        const msg = String(error?.message || '');
+        if (msg.includes('source_info')) {
+          const retry = await supabase.from('ppdb_registrations').insert(baseRow).select('id,registration_no').single();
+          reg = retry.data; error = retry.error;
+        }
+      }
       if (error) throw error;
       const docs = Array.isArray(b.documents) ? b.documents.slice(0, 8) : [];
       const rows = docs
