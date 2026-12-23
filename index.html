@@ -24,6 +24,23 @@
     <title>SMP Negeri 1 Amlapura — Portal Resmi Sekolah</title>
   <script type="application/ld+json">{"@context": "https://schema.org", "@type": "MiddleSchool", "name": "SMP Negeri 1 Amlapura", "logo": "/icon-512.png", "address": {"@type": "PostalAddress", "addressLocality": "Amlapura", "addressRegion": "Bali", "addressCountry": "ID"}}</script>
   <style>.boot{position:fixed;inset:0;display:grid;place-items:center;background:#fff}.boot i{position:absolute;width:132px;height:132px;border-radius:50%;border:4px solid transparent;border-top-color:#e8b923;border-right-color:#3ba7e0;animation:putar 1s linear infinite}.boot img{width:88px}@keyframes putar{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.boot i{animation:none}}</style>
+  <script>
+    // Failsafe boot: bila aplikasi gagal mount (mis. variabel Supabase belum diisi
+    // atau SQL setup belum dijalankan), ganti spinner dengan pesan yang jelas.
+    window.setTimeout(function () {
+      var boot = document.querySelector('.boot');
+      if (!boot) return; // aplikasi sudah berhasil mount — abaikan
+      boot.innerHTML = '<div style="max-width:460px;text-align:center;font-family:system-ui,-apple-system,sans-serif;color:#12355B;padding:0 20px">' +
+        '<h1 style="font-size:18px;margin:0 0 10px">Aplikasi belum bisa dimuat</h1>' +
+        '<p style="font-size:14px;line-height:1.65;margin:0">Periksa tiga hal ini, lalu muat ulang halaman:</p>' +
+        '<ol style="font-size:14px;line-height:1.65;text-align:left;display:inline-block;margin:10px 0 0;padding-left:20px">' +
+        '<li>Jalankan ulang <b>setup_lengkap.sql</b> di Supabase (SQL Editor) sampai selesai tanpa error.</li>' +
+        '<li>Isi variabel environment: <b>VITE_SUPABASE_URL</b>, <b>VITE_SUPABASE_ANON_KEY</b> (frontend) dan <b>NEXT_PUBLIC_SUPABASE_URL</b>, <b>SUPABASE_SERVICE_ROLE_KEY</b> (API).</li>' +
+        '<li>Build ulang / deploy ulang aplikasi setelah variabel diisi.</li>' +
+        '</ol></div>';
+      var i = boot.querySelector('i'); if (i) i.remove();
+    }, 12000);
+  </script>
   </head>
   <body>
     <div id="root"><div class="boot" role="status" aria-label="Memuat"><i></i><img src="/icon-192.png" alt=""></div></div>

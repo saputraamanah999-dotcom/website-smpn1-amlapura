@@ -1213,7 +1213,7 @@ create table if not exists module_status (
 -- super_admin tidak di-seed: kodenya selalu berarti '*' (semua izin).
 
 insert into role_permissions (role, permission)
-select r.role, p.perm
+select r.role, r.perm
 from (values
   ('admin','dashboard.view'),('admin','analytics.view'),('admin','pages.manage'),('admin','pages.publish'),
   ('admin','news.manage'),('admin','news.publish'),('admin','announcements.manage'),('admin','agendas.manage'),
