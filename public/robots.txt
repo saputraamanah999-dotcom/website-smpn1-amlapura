@@ -1,0 +1,10 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /portal
+Disallow: /login
+Disallow: /reset-password
+Disallow: /lupa-password
+Disallow: /api/
+
+Sitemap: /api/sitemap

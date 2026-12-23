@@ -1,0 +1,190 @@
+import { useEffect, useMemo, useState } from 'react';
+import Icon from '../../components/Icon';
+import { Badge, Button, Card, EmptyState, ErrorState, Field, Input, SectionHeading, Skeleton, Textarea, Toggle, UploadButton, cn, useToast } from '../../components/ui';
+import { useFetch } from '../../lib/hooks';
+import { useAuth } from '../../contexts/AuthContext';
+import { put } from '../../lib/api';
+
+const SECTION_LABELS: Record<string, string> = {
+  hero: 'Hero (Slider Foto)', quicklinks: 'Menu Layanan Cepat', principal: 'Sambutan Kepala Sekolah', featured: 'Sorotan Berita',
+  news: 'Berita Terbaru', spmb_banner: 'Banner SPMB / PPDB', programs: 'Program Unggulan', extracurricular: 'Ekstrakurikuler',
+  achievements: 'Prestasi', facilities: 'Fasilitas', gallery: 'Galeri Foto', videos: 'Galeri Video', library: 'Perpustakaan',
+  mading: 'Mading Digital', agenda: 'Agenda Terdekat', downloads: 'Download Center', posters: 'Poster Kampanye Sekolah',
+  teachers: 'Guru & Tenaga Kependidikan', partners: 'Mitra & Kerja Sama', faq: 'Pertanyaan Umum (FAQ)', contact: 'Lokasi & Kontak',
+  profile: 'Profil Sekolah (opsional)', stats: 'Sekolah dalam Angka (opsional)',
+};
+const ICONS = ['clipboard-list', 'calendar', 'library', 'megaphone', 'download', 'message-square-warning', 'file-text', 'database', 'book-open', 'users', 'image', 'link', 'info', 'phone', 'mail', 'search', 'graduation-cap', 'trophy'];
+
+type Section = { key: string; enabled: boolean; title: string; limit: number };
+type QuickLink = { label: string; desc: string; icon: string; url: string; external?: boolean };
+
+function parse<T>(raw: string | undefined, fallback: T): T {
+  try {
+    return (JSON.parse(raw || '') ?? fallback) as T;
+  } catch {
+    return fallback;
+  }
+}
+
+export default function HomeSettings() {
+  const { can } = useAuth();
+  const toast = useToast();
+  const allowed = can('settings.manage');
+  const { data, loading, error, reload } = useFetch<any>(allowed ? '/api/admin?resource=site_settings&limit=100&sort=id&order=asc' : null);
+  const rows: any[] = data?.data || [];
+  const byKey = useMemo(() => Object.fromEntries(rows.map((r) => [r.key, r])), [rows]);
+
+  const [sections, setSections] = useState<Section[]>([]);
+  const [links, setLinks] = useState<QuickLink[]>([]);
+  const [banner, setBanner] = useState<Record<string, string>>({});
+  const [saving, setSaving] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (!rows.length) return;
+    setSections(parse<Section[]>(byKey.home_sections?.value, []));
+    setLinks(parse<QuickLink[]>(byKey.quick_links?.value, []));
+    const b: Record<string, string> = {};
+    ['spmb_banner_enabled', 'spmb_banner_title', 'spmb_banner_subtitle', 'spmb_banner_year', 'spmb_banner_image', 'spmb_banner_cta_label', 'spmb_banner_cta_url'].forEach((k) => { b[k] = byKey[k]?.value ?? ''; });
+    setBanner(b);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [data]);
+
+  if (!allowed) {
+    return (
+      <Card className="p-8">
+        <EmptyState icon="lock" title="Akses ditolak" description="Pengaturan beranda memerlukan izin settings.manage (Administrator Website / Super Admin)." />
+      </Card>
+    );
+  }
+
+  const saveSetting = async (key: string, value: string, label: string) => {
+    const row = byKey[key];
+    if (!row) return toast.error(`Pengaturan ${key} tidak ditemukan.`);
+    setSaving(key);
+    try {
+      await put('/api/admin', { resource: 'site_settings', id: row.id, value });
+      toast.success(`${label} disimpan.`);
+      reload();
+    } catch (e: any) {
+      toast.error(e?.message || 'Gagal menyimpan pengaturan.');
+    } finally {
+      setSaving(null);
+    }
+  };
+
+  const updateSection = (key: string, patch: Partial<Section>) => setSections((list) => list.map((s) => (s.key === key ? { ...s, ...patch } : s)));
+  const updateLink = (i: number, patch: Partial<QuickLink>) => setLinks((list) => list.map((l, j) => (j === i ? { ...l, ...patch } : l)));
+
+  return (
+    <div className="space-y-6">
+      <div>
+        <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-academic">CMS Beranda</p>
+        <h1 className="mt-1 text-2xl font-bold tracking-tight text-navy sm:text-3xl">Beranda: Section, Layanan Cepat &amp; Banner SPMB</h1>
+        <p className="mt-1 max-w-3xl text-sm text-muted">Atur bagian mana yang tampil di beranda, judulnya, jumlah kartu, menu layanan cepat, dan banner penerimaan murid baru. Bagian yang datanya kosong otomatis disembunyikan dari publik. Perubahan langsung tampil setelah disimpan.</p>
+      </div>
+
+      {loading ? (
+        <div className="space-y-4">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-56 rounded-3xl" />)}</div>
+      ) : error ? (
+        <ErrorState message={error} onRetry={reload} />
+      ) : (
+        <>
+          {/* SPMB banner */}
+          <Card className="p-6">
+            <SectionHeading eyebrow="Banner" title="Banner Penerimaan Murid Baru" description="Tampil di tengah beranda. Nonaktifkan untuk menyembunyikan tanpa menghapus." />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="flex items-center justify-between rounded-2xl border border-line bg-mist/50 px-4 py-3 sm:col-span-2">
+                <div><p className="text-[13.5px] font-semibold text-navy">Tampilkan banner SPMB di beranda</p><p className="text-xs text-muted">Banner tetap tampil meski SPMB belum dibuka, dengan informasi “menunggu data”.</p></div>
+                <Toggle checked={banner.spmb_banner_enabled === 'true'} onChange={(v) => setBanner((b) => ({ ...b, spmb_banner_enabled: v ? 'true' : 'false' }))} label="Tampilkan banner SPMB" />
+              </div>
+              <Field label="Judul banner"><Input value={banner.spmb_banner_title || ''} onChange={(e) => setBanner((b) => ({ ...b, spmb_banner_title: e.target.value }))} /></Field>
+              <Field label="Tahun ajaran"><Input value={banner.spmb_banner_year || ''} onChange={(e) => setBanner((b) => ({ ...b, spmb_banner_year: e.target.value }))} placeholder="2026/2027" /></Field>
+              <Field label="Deskripsi" className="sm:col-span-2"><Textarea rows={2} value={banner.spmb_banner_subtitle || ''} onChange={(e) => setBanner((b) => ({ ...b, spmb_banner_subtitle: e.target.value }))} /></Field>
+              <Field label="Gambar banner (opsional)" className="sm:col-span-2">
+                <div className="space-y-2">
+                  <div className="flex gap-2">
+                    <Input value={banner.spmb_banner_image || ''} onChange={(e) => setBanner((b) => ({ ...b, spmb_banner_image: e.target.value }))} placeholder="https://… atau unggah foto" />
+                    <UploadButton folder="banner" aspect={16 / 9} onUploaded={(url) => setBanner((b) => ({ ...b, spmb_banner_image: url }))} label="Unggah" />
+                  </div>
+                  {banner.spmb_banner_image && <img src={banner.spmb_banner_image} alt="Pratinjau banner SPMB" className="h-24 w-full rounded-xl border border-line object-cover" />}
+                </div>
+              </Field>
+              <Field label="Label tombol"><Input value={banner.spmb_banner_cta_label || ''} onChange={(e) => setBanner((b) => ({ ...b, spmb_banner_cta_label: e.target.value }))} /></Field>
+              <Field label="URL tombol"><Input value={banner.spmb_banner_cta_url || ''} onChange={(e) => setBanner((b) => ({ ...b, spmb_banner_cta_url: e.target.value }))} placeholder="/spmb" /></Field>
+            </div>
+            <div className="mt-4 flex justify-end">
+              <Button
+                loading={saving === 'spmb_banner'}
+                onClick={async () => {
+                  setSaving('spmb_banner');
+                  try {
+                    for (const [k, v] of Object.entries(banner)) {
+                      const row = byKey[k];
+                      if (row && (row.value ?? '') !== v) await put('/api/admin', { resource: 'site_settings', id: row.id, value: v });
+                    }
+                    toast.success('Banner SPMB disimpan.');
+                    reload();
+                  } catch (e: any) {
+                    toast.error(e?.message || 'Gagal menyimpan banner SPMB.');
+                  } finally {
+                    setSaving(null);
+                  }
+                }}
+              >
+                <Icon name="save" className="h-4 w-4" /> Simpan Banner SPMB
+              </Button>
+            </div>
+          </Card>
+
+          {/* Sections */}
+          <Card className="p-6">
+            <SectionHeading eyebrow="Urutan & Visibilitas" title="Section Beranda" description="Aktifkan/nonaktifkan tiap bagian, ubah judul, dan batasi jumlah kartu. Urutan section mengikuti susunan beranda." />
+            <div className="space-y-2.5">
+              {sections.map((s) => (
+                <div key={s.key} className={cn('grid gap-3 rounded-2xl border p-3.5 sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_96px_auto] sm:items-center', s.enabled ? 'border-line bg-white' : 'border-line bg-mist/60')}>
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <Toggle checked={!!s.enabled} onChange={(v) => updateSection(s.key, { enabled: v })} label={`Tampilkan ${SECTION_LABELS[s.key] || s.key}`} />
+                    <div className="min-w-0">
+                      <p className="truncate text-[13.5px] font-bold text-navy">{SECTION_LABELS[s.key] || s.key}</p>
+                      <code className="text-[10.5px] text-muted">{s.key}</code>
+                    </div>
+                  </div>
+                  <Input value={s.title || ''} onChange={(e) => updateSection(s.key, { title: e.target.value })} placeholder="Judul section (opsional)" aria-label={`Judul section ${s.key}`} disabled={!s.enabled} />
+                  <Input type="number" min={0} value={s.limit ?? 0} onChange={(e) => updateSection(s.key, { limit: Number(e.target.value) || 0 })} aria-label={`Jumlah kartu ${s.key}`} disabled={!s.enabled} />
+                  <Badge tone={s.enabled ? 'green' : 'slate'} dot>{s.enabled ? 'Tampil' : 'Sembunyi'}</Badge>
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+              <p className="text-xs text-muted">Kolom tengah = judul section, kolom kanan = jumlah kartu (0 = default).</p>
+              <Button loading={saving === 'home_sections'} onClick={() => saveSetting('home_sections', JSON.stringify(sections), 'Section beranda')}><Icon name="save" className="h-4 w-4" /> Simpan Section Beranda</Button>
+            </div>
+          </Card>
+
+          {/* Quick links */}
+          <Card className="p-6">
+            <SectionHeading eyebrow="Layanan Cepat" title="Menu Layanan Cepat" description="Hingga 8 tombol layanan cepat di bawah hero (SPMB, Kalender, Perpustakaan, Pengumuman, Download, Pengaduan, Rapor, Dapodik, dst.)." />
+            <div className="space-y-3">
+              {links.map((l, i) => (
+                <div key={i} className="grid gap-2.5 rounded-2xl border border-line bg-mist/40 p-3 sm:grid-cols-[1fr_1.2fr_150px_1.2fr_auto_auto] sm:items-center">
+                  <Input value={l.label} onChange={(e) => updateLink(i, { label: e.target.value })} placeholder="Label" aria-label={`Label tautan ${i + 1}`} />
+                  <Input value={l.desc} onChange={(e) => updateLink(i, { desc: e.target.value })} placeholder="Keterangan singkat" aria-label={`Keterangan tautan ${i + 1}`} />
+                  <select value={l.icon} onChange={(e) => updateLink(i, { icon: e.target.value })} aria-label={`Ikon tautan ${i + 1}`} className="min-h-11 w-full rounded-xl border border-line bg-white px-3 text-sm text-ink">
+                    {ICONS.map((ic) => <option key={ic} value={ic}>{ic}</option>)}
+                  </select>
+                  <Input value={l.url} onChange={(e) => updateLink(i, { url: e.target.value, external: /^https?:\/\//.test(e.target.value) })} placeholder="/spmb atau https://…" aria-label={`URL tautan ${i + 1}`} />
+                  <label className="flex items-center gap-1.5 text-xs font-medium text-slate-600"><input type="checkbox" checked={!!l.external} onChange={(e) => updateLink(i, { external: e.target.checked })} className="h-4 w-4 accent-[#24558A]" /> Eksternal</label>
+                  <button type="button" onClick={() => setLinks((list) => list.filter((_, j) => j !== i))} aria-label={`Hapus tautan ${i + 1}`} className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-500 hover:bg-red-50 hover:text-danger"><Icon name="trash" className="h-4 w-4" /></button>
+                </div>
+              ))}
+            </div>
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2">
+              <Button variant="outline" size="sm" onClick={() => setLinks((list) => (list.length >= 8 ? list : [...list, { label: 'Layanan Baru', desc: '', icon: 'layers', url: '/' }]))} disabled={links.length >= 8}><Icon name="plus" className="h-4 w-4" /> Tambah Tautan ({links.length}/8)</Button>
+              <Button loading={saving === 'quick_links'} onClick={() => saveSetting('quick_links', JSON.stringify(links.slice(0, 8)), 'Menu layanan cepat')}><Icon name="save" className="h-4 w-4" /> Simpan Layanan Cepat</Button>
+            </div>
+          </Card>
+        </>
+      )}
+    </div>
+  );
+}

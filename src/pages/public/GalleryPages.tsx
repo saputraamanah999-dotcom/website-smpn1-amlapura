@@ -1,0 +1,226 @@
+import { useCallback, useEffect, useMemo, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import Seo from '../../components/Seo';
+import Icon from '../../components/Icon';
+import { Badge, Button, Card, EmptyState, ErrorState, LinkButton, PageHero, Pagination, Skeleton, cn } from '../../components/ui';
+import { useFetch } from '../../lib/hooks';
+import { fmtDate, stripHtml } from '../../lib/format';
+
+function youtubeId(url: string) {
+  const m = String(url || '').match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+  return m ? m[1] : null;
+}
+
+export function Gallery() {
+  const [page, setPage] = useState(1);
+  const { data, loading, error, reload } = useFetch<any>(`/api/content?resource=galleries&limit=9&page=${page}`);
+  const videosRes = useFetch<any>('/api/content?resource=videos&limit=24');
+  const videos: any[] = videosRes.data?.data || [];
+  const [playing, setPlaying] = useState<any | null>(null);
+  const embed = useMemo(() => {
+    if (!playing) return null;
+    const yt = youtubeId(playing.url);
+    if (yt) return { type: 'iframe' as const, src: `https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&rel=0` };
+    if (/\.mp4(\?|$)/i.test(playing.url || '')) return { type: 'video' as const, src: playing.url };
+    return { type: 'link' as const, src: playing.url };
+  }, [playing]);
+
+  useEffect(() => {
+    if (!playing) return;
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPlaying(null); };
+    document.addEventListener('keydown', onKey);
+    const prev = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => { document.removeEventListener('keydown', onKey); document.body.style.overflow = prev; };
+  }, [playing]);
+
+  return (
+    <>
+      <Seo title="Galeri — SMP Negeri 1 Amlapura" description="Galeri foto dan video kegiatan SMP Negeri 1 Amlapura." />
+      <PageHero title="Galeri Sekolah" subtitle="Album dokumentasi kegiatan, fasilitas, dan prestasi sekolah." crumbs={[{ label: 'Beranda', to: '/' }, { label: 'Galeri' }]} image="/images/field.jpg" />
+      <section className="container-school py-10 sm:py-14">
+        <div className="mb-6 flex items-center gap-2 rounded-2xl border border-gold/30 bg-gold/10 px-4 py-3 text-[13px] text-[#6b5318]">
+          <Icon name="info" className="h-4 w-4 shrink-0" />
+          Foto yang tampil saat ini adalah placeholder berlisensi stok (Pexels) dan bukan dokumentasi resmi sekolah.
+        </div>
+        {loading ? (
+          <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-72 rounded-3xl" />)}</div>
+        ) : error ? (
+          <ErrorState message={error} onRetry={reload} />
+        ) : (data?.data || []).length === 0 ? (
+          <EmptyState icon="image" title="Belum ada album" description="Album dokumentasi kegiatan akan tampil setelah diunggah admin sekolah." />
+        ) : (
+          <>
+            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {(data?.data || []).map((g: any) => (
+                <Link key={g.id} to={`/galeri/${g.slug}`} className="group overflow-hidden rounded-3xl border border-line bg-white shadow-[var(--shadow-card)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[var(--shadow-lift)]">
+                  <div className="relative h-52 overflow-hidden bg-softblue">
+                    {g.cover_url ? <img src={g.cover_url} alt={g.title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" /> : <div className="flex h-full items-center justify-center text-academic"><Icon name="image" className="h-10 w-10 opacity-40" /></div>}
+                    <div className="absolute left-3 top-3"><Badge tone="navy" className="bg-white/90">{g.category || 'Galeri'}</Badge></div>
+                  </div>
+                  <div className="p-5">
+                    <p className="text-xs text-muted">{g.event_date ? fmtDate(g.event_date) : ''}{g.event_date && g.location ? ' · ' : ''}{g.location || ''}</p>
+                    <h2 className="mt-1.5 line-clamp-2 text-[16.5px] font-bold leading-snug text-navy group-hover:text-academic">{g.title}</h2>
+                    <p className="mt-2 line-clamp-2 text-[13px] leading-relaxed text-slate-600">{stripHtml(g.description, 130)}</p>
+                    <span className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-semibold text-academic">Buka album <Icon name="arrow-right" className="h-4 w-4" /></span>
+                  </div>
+                </Link>
+              ))}
+            </div>
+            <div className="flex flex-col items-center gap-2">
+              <p className="mt-6 text-xs text-muted">Total {data?.count || 0} album</p>
+              <Pagination page={page} pages={data?.pages || 1} onChange={setPage} />
+            </div>
+          </>
+        )}
+
+        <div id="video" className="mt-16 scroll-mt-24">
+          <h2 className="text-2xl font-bold text-navy">Galeri Video</h2>
+          <p className="mt-1.5 text-sm text-muted">Video kegiatan dan dokumentasi resmi sekolah. Klik kartu untuk memutar.</p>
+          {videosRes.loading ? (
+            <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-56 rounded-3xl" />)}</div>
+          ) : videos.length === 0 ? (
+            <EmptyState className="mt-5" icon="video" title="Belum ada video resmi" description="Galeri video akan tampil setelah sekolah menambahkan tautan video resmi melalui Admin → Galeri Video. Siaran langsung dapat dilihat di halaman Live Streaming." action={<LinkButton to="/informasi/live" size="sm" variant="outline">Live Streaming</LinkButton>} />
+          ) : (
+            <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {videos.map((v: any) => (
+                <button key={v.id} type="button" onClick={() => setPlaying(v)} className="group overflow-hidden rounded-3xl border border-line bg-white text-left shadow-[var(--shadow-card)] transition-all hover:-translate-y-1 hover:shadow-[var(--shadow-lift)]">
+                  <div className="relative flex h-44 items-center justify-center bg-gradient-to-br from-navy to-royal">
+                    {v.thumbnail_url ? <img src={v.thumbnail_url} alt={v.title} className="absolute inset-0 h-full w-full object-cover opacity-80" loading="lazy" /> : null}
+                    <span className="relative flex h-14 w-14 items-center justify-center rounded-full bg-white/90 text-navy shadow-lg transition-transform group-hover:scale-110"><Icon name="play" className="h-7 w-7" /></span>
+                    {v.duration && <span className="absolute bottom-2 right-2 rounded-md bg-navy-deep/80 px-2 py-0.5 text-[11px] font-semibold text-white">{v.duration}</span>}
+                  </div>
+                  <div className="p-4">
+                    <Badge tone="blue">{v.category || v.platform || 'Video'}</Badge>
+                    <h3 className="mt-2 line-clamp-2 text-[15.5px] font-bold leading-snug text-navy group-hover:text-academic">{v.title}</h3>
+                    {v.description && <p className="mt-1 line-clamp-2 text-[13px] text-slate-600">{v.description}</p>}
+                  </div>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+      </section>
+
+      {playing && embed && (
+        <div className="fixed inset-0 z-[85] flex items-center justify-center bg-navy-deep/90 p-3 backdrop-blur-sm sm:p-6" role="dialog" aria-modal="true" aria-label={`Pemutar video: ${playing.title}`} onMouseDown={(e) => e.target === e.currentTarget && setPlaying(null)}>
+          <div className="w-full max-w-3xl overflow-hidden rounded-3xl border border-white/15 bg-navy shadow-2xl">
+            <div className="flex items-center justify-between gap-3 px-4 py-3 text-white">
+              <p className="min-w-0 truncate text-[14px] font-bold">{playing.title}</p>
+              <button type="button" onClick={() => setPlaying(null)} aria-label="Tutup pemutar video" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10 hover:bg-white/20"><Icon name="x" className="h-5 w-5" /></button>
+            </div>
+            <div className="aspect-video w-full bg-black">
+              {embed.type === 'iframe' && <iframe src={embed.src} title={playing.title} className="h-full w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />}
+              {embed.type === 'video' && <video src={embed.src} controls autoPlay playsInline className="h-full w-full" />}
+              {embed.type === 'link' && (
+                <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-white/80">
+                  <Icon name="video" className="h-10 w-10 text-gold" />
+                  <p className="text-sm">Video ini dibuka melalui tautan eksternal.</p>
+                  <a href={embed.src} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-gold px-4 text-sm font-semibold text-navy">Buka video <Icon name="external-link" className="h-4 w-4" /></a>
+                </div>
+              )}
+            </div>
+            {playing.description && <p className="px-4 py-3 text-[13px] leading-relaxed text-white/70">{playing.description}</p>}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
+
+export function GalleryDetail() {
+  const { slug } = useParams();
+  const { data, loading, error, reload } = useFetch<any>(slug ? `/api/content?resource=galleries&slug=${encodeURIComponent(slug)}` : null, [slug]);
+  const [index, setIndex] = useState<number | null>(null);
+  const items: any[] = data?.items || [];
+
+  const close = useCallback(() => setIndex(null), []);
+  const next = useCallback(() => setIndex((i) => (i === null ? null : (i + 1) % items.length)), [items.length]);
+  const prev = useCallback(() => setIndex((i) => (i === null ? null : (i - 1 + items.length) % items.length)), [items.length]);
+
+  useEffect(() => {
+    if (index === null) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') close();
+      if (e.key === 'ArrowRight') next();
+      if (e.key === 'ArrowLeft') prev();
+    };
+    document.addEventListener('keydown', onKey);
+    const prevOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.body.style.overflow = prevOverflow;
+    };
+  }, [index, close, next, prev]);
+
+  if (loading) {
+    return <div className="container-school space-y-4 py-16"><Skeleton className="h-10 w-2/3" /><Skeleton className="h-96 w-full rounded-3xl" /></div>;
+  }
+  if (error || !data?.data) {
+    return (
+      <div className="container-school py-20">
+        <EmptyState icon="image" title="Album tidak ditemukan" description="Album yang Anda cari belum diterbitkan." action={<LinkButton to="/galeri" size="sm">Semua album</LinkButton>} />
+      </div>
+    );
+  }
+  const g = data.data;
+
+  return (
+    <>
+      <Seo title={`${g.title} — Galeri SMP Negeri 1 Amlapura`} description={stripHtml(g.description, 160)} image={g.cover_url || undefined} />
+      <PageHero title={g.title} subtitle={stripHtml(g.description, 220)} crumbs={[{ label: 'Beranda', to: '/' }, { label: 'Galeri', to: '/galeri' }, { label: g.title }]} />
+      <section className="container-school py-10 sm:py-14">
+        <div className="mb-6 flex flex-wrap items-center gap-x-5 gap-y-2 text-[13px] text-muted">
+          {g.event_date && <span className="inline-flex items-center gap-1.5"><Icon name="calendar" className="h-4 w-4" /> {fmtDate(g.event_date)}</span>}
+          {g.location && <span className="inline-flex items-center gap-1.5"><Icon name="map-pin" className="h-4 w-4" /> {g.location}</span>}
+          {g.photographer && <span className="inline-flex items-center gap-1.5"><Icon name="user" className="h-4 w-4" /> {g.photographer}</span>}
+          <span className="inline-flex items-center gap-1.5"><Icon name="image" className="h-4 w-4" /> {items.length} foto</span>
+        </div>
+
+        {items.length === 0 ? (
+          <EmptyState icon="image" title="Album masih kosong" description="Foto pada album ini belum diunggah." />
+        ) : (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+            {items.map((it, i) => (
+              <button key={it.id} type="button" onClick={() => setIndex(i)} className="group relative aspect-[4/3] overflow-hidden rounded-2xl bg-softblue text-left focus-visible:outline-3">
+                <img src={it.media_url} alt={it.alt_text || it.caption || `Foto ${i + 1}`} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" />
+                <span className="absolute inset-0 bg-gradient-to-t from-navy-deep/80 via-transparent to-transparent opacity-80" />
+                <span className="absolute inset-x-0 bottom-0 line-clamp-2 p-3 text-[12px] font-medium leading-snug text-white">{it.caption || `Foto ${i + 1}`}</span>
+              </button>
+            ))}
+          </div>
+        )}
+
+        <div className="mt-8 flex flex-wrap gap-2">
+          <LinkButton to="/galeri" variant="outline" size="sm"><Icon name="arrow-left" className="h-4 w-4" /> Semua album</LinkButton>
+          <LinkButton to="/kontak?subject=Permintaan%20Foto%20Resmi" variant="soft" size="sm">Minta dokumentasi resmi</LinkButton>
+        </div>
+      </section>
+
+      {index !== null && items[index] && (
+        <div className="fixed inset-0 z-[85] flex flex-col bg-navy-deep/95 backdrop-blur-sm" role="dialog" aria-modal="true" aria-label="Penampil foto">
+          <div className="flex items-center justify-between px-4 py-3 text-white sm:px-6">
+            <p className="text-sm font-semibold">{index + 1} / {items.length}</p>
+            <button type="button" onClick={close} aria-label="Tutup penampil" className="rounded-xl p-2 hover:bg-white/10"><Icon name="x" className="h-5 w-5" /></button>
+          </div>
+          <div className="relative flex flex-1 items-center justify-center px-4 pb-4 sm:px-16">
+            <button type="button" onClick={prev} aria-label="Foto sebelumnya" className="absolute left-2 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 sm:left-4"><Icon name="chevron-left" className="h-5 w-5" /></button>
+            <figure className="flex max-h-full flex-col items-center">
+              <img src={items[index].media_url} alt={items[index].alt_text || items[index].caption || ''} className="max-h-[72vh] max-w-full rounded-2xl object-contain shadow-2xl" />
+              <figcaption className="mt-3 max-w-2xl text-center text-sm text-white/80">{items[index].caption}</figcaption>
+            </figure>
+            <button type="button" onClick={next} aria-label="Foto berikutnya" className="absolute right-2 z-10 flex h-11 w-11 items-center justify-center rounded-full bg-white/10 text-white hover:bg-white/20 sm:right-4"><Icon name="chevron-right" className="h-5 w-5" /></button>
+          </div>
+          <div className="no-scrollbar flex gap-2 overflow-x-auto px-4 pb-5 sm:justify-center">
+            {items.map((it, i) => (
+              <button key={it.id} type="button" onClick={() => setIndex(i)} aria-label={`Lihat foto ${i + 1}`} className={cn('h-14 w-20 shrink-0 overflow-hidden rounded-xl border-2 transition-opacity', i === index ? 'border-gold' : 'border-transparent opacity-60 hover:opacity-100')}>
+                <img src={it.media_url} alt="" className="h-full w-full object-cover" />
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+    </>
+  );
+}
