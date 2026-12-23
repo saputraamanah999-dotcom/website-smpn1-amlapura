@@ -44,3 +44,22 @@ Definisi: **Planned** · **In development** · **Awaiting configuration** (kode 
 | Kontras tinggi | Planned | Belum dikerjakan. |
 | Hero slider, galeri video, poster kampanye | Ready for UAT | **2.0.0:** tabel `hero_slides`, `videos`, `posters` + RLS + admin. Slide tanpa foto memakai gradien + ornamen; poster & video tersembunyi sampai ada data terbit. Pemutar video belum diuji dengan video nyata. |
 | Kontrol ukuran huruf | Ready for UAT | Tombol A−/A/A+ di footer, tersimpan di peramban. |
+
+## Status tambahan rilis v5 (23 Des 2026)
+
+| Modul | Status | Catatan |
+|---|---|---|
+| Statistik footer (hari ini/total/online) | Ready for UAT | Endpoint publik `/api/stats`, angka dari analytics nyata; tanpa IP mentah. |
+| Kartu Facebook (plugin resmi) | Awaiting configuration | Sakelar + URL halaman di Pengaturan; mati = iframe & data tidak dirender. Perlu URL halaman Facebook resmi. |
+| Blok "Bingung Memilih Sekolah?" | Ready for UAT | Judul/deskripsi/foto/tombol dari Pengaturan → Beranda. Foto siswa wajib berizin. |
+| Hero kepala sekolah + kolase guru | Ready for UAT | Tampil setelah foto resmi diunggah (principal_photo). |
+| Galeri kartu bertumpuk + jumlah foto | Ready for UAT | Jumlah foto dari API; efek sebar hover/disentuh. |
+| Sumber info SPMB ("Tahu sekolah ini dari mana?") | Ready for UAT (kode) | Kolom `source_info` perlu migrasi `supabase/migrasi_v5.sql`; grafik + CSV di Admin → SPMB. |
+| Draf formulir SPMB | Ready for UAT | Otomatis di peramban; tidak dikirim ke server. |
+| Kalender akademik | Ready for UAT | `/kalender` membaca tabel agendas. |
+| Alumni | Ready for UAT (kosong) | Tabel + admin + halaman siap; data menunggu sekolah. |
+| Barang hilang / ditemukan | Ready for UAT (kosong) | Tabel + admin + halaman siap; laporan lewat admin/tata usaha. |
+| Tombol WhatsApp melayang | Awaiting configuration | Nomor + sakelar di Pengaturan; tanpa penyedia pihak ketiga. |
+| Kontras tinggi | Ready for UAT | Tombol di footer; preferensi tersimpan di peramban. |
+| Batas fungsi Vercel (Hobby ≤ 12) | Production verified (statis) | 10 function setelah penggabungan; uji deploy final saat push. |
+| Kontras tinggi (lama) | Ready for UAT | Menggantikan baris "Planned" sebelumnya di tabel atas. |

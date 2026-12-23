@@ -37,6 +37,7 @@ export default function HomeSettings() {
   const [sections, setSections] = useState<Section[]>([]);
   const [links, setLinks] = useState<QuickLink[]>([]);
   const [banner, setBanner] = useState<Record<string, string>>({});
+  const [cta, setCta] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState<string | null>(null);
 
   useEffect(() => {
@@ -46,6 +47,9 @@ export default function HomeSettings() {
     const b: Record<string, string> = {};
     ['spmb_banner_enabled', 'spmb_banner_title', 'spmb_banner_subtitle', 'spmb_banner_year', 'spmb_banner_image', 'spmb_banner_cta_label', 'spmb_banner_cta_url'].forEach((k) => { b[k] = byKey[k]?.value ?? ''; });
     setBanner(b);
+    const c: Record<string, string> = {};
+    ['cta_blok_aktif', 'cta_blok_judul', 'cta_blok_deskripsi', 'cta_blok_foto', 'cta_blok_label'].forEach((k) => { c[k] = byKey[k]?.value ?? ''; });
+    setCta(c);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
@@ -132,6 +136,51 @@ export default function HomeSettings() {
                 }}
               >
                 <Icon name="save" className="h-4 w-4" /> Simpan Banner SPMB
+              </Button>
+            </div>
+          </Card>
+
+          {/* Blok ajakan "Bingung memilih sekolah?" */}
+          <Card className="p-6">
+            <SectionHeading eyebrow="Ajakan" title="Blok “Bingung Memilih Sekolah?”" description="Blok ajakan pendaftaran di beranda (mengikuti referensi desain). Judul, deskripsi, foto, dan label tombol dapat diubah; foto siswa wajib berizin." />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="flex items-center justify-between rounded-2xl border border-line bg-mist/50 px-4 py-3 sm:col-span-2">
+                <div><p className="text-[13.5px] font-semibold text-navy">Tampilkan blok ajakan di beranda</p><p className="text-xs text-muted">Tombol utama mengarah ke halaman SPMB.</p></div>
+                <Toggle checked={cta.cta_blok_aktif !== 'tidak'} onChange={(v) => setCta((b) => ({ ...b, cta_blok_aktif: v ? 'ya' : 'tidak' }))} label="Tampilkan blok ajakan" />
+              </div>
+              <Field label="Judul"><Input value={cta.cta_blok_judul || ''} onChange={(e) => setCta((b) => ({ ...b, cta_blok_judul: e.target.value }))} placeholder="Bingung Memilih Sekolah?" /></Field>
+              <Field label="Label tombol"><Input value={cta.cta_blok_label || ''} onChange={(e) => setCta((b) => ({ ...b, cta_blok_label: e.target.value }))} placeholder="Daftar Sekarang" /></Field>
+              <Field label="Deskripsi" className="sm:col-span-2"><Textarea rows={2} value={cta.cta_blok_deskripsi || ''} onChange={(e) => setCta((b) => ({ ...b, cta_blok_deskripsi: e.target.value }))} /></Field>
+              <Field label="Foto siswa (opsional, wajib berizin)" className="sm:col-span-2">
+                <div className="space-y-2">
+                  <div className="flex gap-2">
+                    <Input value={cta.cta_blok_foto || ''} onChange={(e) => setCta((b) => ({ ...b, cta_blok_foto: e.target.value }))} placeholder="https://… atau unggah foto" />
+                    <UploadButton folder="banner" aspect={4 / 3} onUploaded={(url) => setCta((b) => ({ ...b, cta_blok_foto: url }))} label="Unggah" />
+                  </div>
+                  {cta.cta_blok_foto && <img src={cta.cta_blok_foto} alt="Pratinjau foto blok ajakan" className="h-24 w-full rounded-xl border border-line object-cover" />}
+                </div>
+              </Field>
+            </div>
+            <div className="mt-4 flex justify-end">
+              <Button
+                loading={saving === 'cta_blok'}
+                onClick={async () => {
+                  setSaving('cta_blok');
+                  try {
+                    for (const [k, v] of Object.entries(cta)) {
+                      const row = byKey[k];
+                      if (row && (row.value ?? '') !== v) await put('/api/admin', { resource: 'site_settings', id: row.id, value: v });
+                    }
+                    toast.success('Blok ajakan disimpan.');
+                    reload();
+                  } catch (e: any) {
+                    toast.error(e?.message || 'Gagal menyimpan blok ajakan.');
+                  } finally {
+                    setSaving(null);
+                  }
+                }}
+              >
+                <Icon name="save" className="h-4 w-4" /> Simpan Blok Ajakan
               </Button>
             </div>
           </Card>

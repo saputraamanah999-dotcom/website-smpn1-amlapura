@@ -24,6 +24,11 @@ export default function PpdbAdmin() {
   const [form, setForm] = useState({ status: 'submitted', notes: '' });
   const [saving, setSaving] = useState(false);
   const [exporting, setExporting] = useState(false);
+  const [exportSources, setExportSources] = useState(false);
+  // Grafik "Tahu sekolah ini dari mana?" — agregat sumber info pendaftar.
+  const summary = useFetch<any>(allowed ? '/api/admin?resource=ppdb_registrations&op=summary' : null, [tick]);
+  const sources: { label: string; value: number }[] = summary.data?.data || [];
+  const maxSource = Math.max(1, ...sources.map((s) => s.value));
 
   if (!allowed) {
     return (
@@ -72,13 +77,29 @@ export default function PpdbAdmin() {
       if (!data.length) return toast.info('Tidak ada data untuk diekspor.');
       downloadCsv(`spmb-pendaftar-${new Date().toISOString().slice(0, 10)}.csv`, data.map((r) => ({
         'No. Pendaftaran': r.registration_no, Nama: r.full_name, NISN: r.nisn, 'Jenis Kelamin': r.gender, 'Tempat Lahir': r.birth_place, 'Tanggal Lahir': r.birth_date,
-        'Sekolah Asal': r.school_origin, 'Nama Orang Tua/Wali': r.parent_name, 'Telepon Wali': r.parent_phone, Alamat: r.address, Jalur: r.pathway, Status: statusLabel(r.status), Catatan: r.notes || '', 'Tanggal Daftar': fmtDate(r.created_at),
+        'Sekolah Asal': r.school_origin, 'Nama Orang Tua/Wali': r.parent_name, 'Telepon Wali': r.parent_phone, Alamat: r.address, Jalur: r.pathway,
+        'Sumber Info': r.source_info || 'Tidak diisi', Status: statusLabel(r.status), Catatan: r.notes || '', 'Tanggal Daftar': fmtDate(r.created_at),
       })));
       toast.success('Berkas Excel/CSV diunduh.');
     } catch (e: any) {
       toast.error(e?.message || 'Gagal mengekspor data.');
     } finally {
       setExporting(false);
+    }
+  };
+
+  const exportSumberCsv = async () => {
+    setExportSources(true);
+    try {
+      const res = await get<any>('/api/admin?resource=ppdb_registrations&op=summary');
+      const rows: { label: string; value: number }[] = res.data || [];
+      if (!rows.length) return toast.info('Belum ada data sumber informasi.');
+      downloadCsv(`spmb-sumber-info-${new Date().toISOString().slice(0, 10)}.csv`, rows.map((r, i) => ({ Peringkat: i + 1, 'Sumber Informasi': r.label, 'Jumlah Pendaftar': r.value })));
+      toast.success('CSV sumber informasi diunduh.');
+    } catch (e: any) {
+      toast.error(e?.message || 'Gagal mengekspor sumber informasi.');
+    } finally {
+      setExportSources(false);
     }
   };
 
@@ -95,6 +116,32 @@ export default function PpdbAdmin() {
           <Button variant="outline" size="sm" onClick={() => setTick((t) => t + 1)}><Icon name="refresh" className="h-4 w-4" /> Muat ulang</Button>
         </div>
       </div>
+
+      {/* Grafik sumber informasi pendaftar (pertanyaan "Tahu sekolah ini dari mana?") */}
+      <Card className="p-6">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h2 className="flex items-center gap-2 text-[16px] font-bold text-navy"><Icon name="chart" className="h-4 w-4 text-academic" /> Sumber Informasi Pendaftar</h2>
+            <p className="mt-1 text-[13.5px] text-muted">Hasil pertanyaan “Tahu sekolah ini dari mana?” pada formulir SPMB. Data agregat, tanpa identitas pendaftar.</p>
+          </div>
+          <Button variant="outline" size="sm" loading={exportSources} onClick={exportSumberCsv}><Icon name="download" className="h-4 w-4" /> Unduh CSV</Button>
+        </div>
+        {summary.loading ? (
+          <div className="mt-4 space-y-2">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-8 rounded-xl" />)}</div>
+        ) : sources.length === 0 ? (
+          <p className="mt-4 text-[14px] text-muted">Belum ada jawaban sumber informasi. Grafik terisi otomatis setelah pendaftar mengisi formulir.</p>
+        ) : (
+          <ul className="mt-4 space-y-2.5">
+            {sources.slice(0, 12).map((s) => (
+              <li key={s.label} className="grid grid-cols-[140px_1fr_auto] items-center gap-3">
+                <span className="truncate text-[13.5px] font-semibold text-navy" title={s.label}>{s.label}</span>
+                <span className="h-3.5 overflow-hidden rounded-full bg-tint" role="presentation"><span className="block h-full rounded-full bg-academic" style={{ width: `${Math.max(6, Math.round((s.value / maxSource) * 100))}%` }} /></span>
+                <span className="text-[13.5px] font-bold text-navy">{s.value}<span className="ml-1 text-[11.5px] font-medium text-muted">({Math.round((s.value / (summary.data?.total || s.value)) * 100)}%)</span></span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </Card>
 
       <Card className="p-4">
         <div className="flex flex-col gap-3 sm:flex-row">
@@ -150,7 +197,7 @@ export default function PpdbAdmin() {
               {[
                 ['Nama lengkap', reg.full_name], ['NISN', reg.nisn], ['Jenis kelamin', reg.gender === 'P' ? 'Perempuan' : 'Laki-laki'],
                 ['Tempat, tanggal lahir', `${reg.birth_place || '—'}, ${reg.birth_date || '—'}`], ['Sekolah asal', reg.school_origin], ['Jalur', reg.pathway],
-                ['Nama orang tua/wali', reg.parent_name], ['Telepon wali', reg.parent_phone], ['Alamat', reg.address], ['Tanggal daftar', fmtDate(reg.created_at, true)],
+                ['Nama orang tua/wali', reg.parent_name], ['Telepon wali', reg.parent_phone], ['Alamat', reg.address], ['Sumber info', reg.source_info || 'Tidak diisi'], ['Tanggal daftar', fmtDate(reg.created_at, true)],
               ].map(([k, v]) => (
                 <div key={k as string} className="rounded-2xl bg-tint px-4 py-2.5">
                   <dt className="text-[12px] text-muted">{k}</dt>

@@ -1,6 +1,7 @@
 // Handler yang digabung untuk menghemat kuota fungsi serverless Vercel Hobby.
 // Dipanggil melalui api/core.js (op=me|notifications|cases|reviews|search|sitemap).
 // Isi logika identik dengan file terpisah sebelumnya — perilaku tidak berubah.
+import { createHmac } from 'node:crypto';
 import supabase from './db-client.js';
 import { getAuth, can, ALL_ROLES } from './auth.js';
 import { setCors, clean, randomCode, writeAudit, fail, rateLimit, getIp } from './http.js';
@@ -285,7 +286,7 @@ export const search = async function handler(req, res) {
 }
 
 /* ================= sitemap ================= */
-const STATIC = ['/', '/profil', '/akademik', '/warga-sekolah', '/berita', '/galeri', '/informasi', '/informasi/pengumuman', '/informasi/pengaduan', '/informasi/layanan', '/informasi/faq', '/informasi/buku-tamu', '/informasi/ppid', '/informasi/download', '/informasi/tautan', '/informasi/live', '/spmb', '/perpustakaan', '/mading', '/mading/kirim', '/cari', '/kontak', '/kebijakan-privasi'];
+const STATIC = ['/', '/profil', '/akademik', '/warga-sekolah', '/berita', '/galeri', '/informasi', '/informasi/pengumuman', '/informasi/pengaduan', '/informasi/layanan', '/informasi/faq', '/informasi/buku-tamu', '/informasi/ppid', '/informasi/download', '/informasi/tautan', '/informasi/live', '/kalender', '/alumni', '/barang-hilang', '/ulasan', '/spmb', '/perpustakaan', '/mading', '/mading/kirim', '/cari', '/kontak', '/kebijakan-privasi'];
 
 const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 

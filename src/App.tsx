@@ -13,6 +13,7 @@ import { News, NewsDetail } from './pages/public/NewsPages';
 import { Gallery, GalleryDetail } from './pages/public/GalleryPages';
 import { InfoHub, Announcements, Services, Faq, Links, Live, Downloads, Ppid } from './pages/public/InfoPages';
 import { Complaints, Guestbook, Ppdb, Contact } from './pages/public/ServiceForms';
+import { KalenderAkademik, Alumni, LostFound } from './pages/public/ExtraPages';
 import { LibraryPage, BookDetail } from './pages/public/LibraryPages';
 import { Mading, MadingSubmit, WorkDetail } from './pages/public/MadingPages';
 import { Login, ForgotPassword, ResetPassword } from './pages/auth/AuthPages';
@@ -82,6 +83,9 @@ export default function App() {
                 <Route path="/informasi/download" element={<Downloads />} />
                 <Route path="/informasi/tautan" element={<Links />} />
                 <Route path="/informasi/live" element={<Live />} />
+                <Route path="/kalender" element={<KalenderAkademik />} />
+                <Route path="/alumni" element={<Alumni />} />
+                <Route path="/barang-hilang" element={<LostFound />} />
                 <Route path="/spmb" element={<Ppdb />} />
                 <Route path="/perpustakaan" element={<LibraryPage />} />
                 <Route path="/perpustakaan/:id" element={<BookDetail />} />
@@ -129,6 +133,7 @@ export default function App() {
                 <Route path="cms/navigation" element={<NavigationBuilder />} />
                 <Route path="cms/profile" element={<ProfileContentAdmin />} />
                 <Route path="people" element={<ResourcePage resource="teachers" />} />
+                <Route path="people/alumni" element={<ResourcePage resource="alumni" />} />
                 <Route path="media" element={<MediaManager />} />
                 <Route path="services/complaints" element={<ComplaintsAdmin />} />
                 <Route path="services/guestbook" element={<ResourcePage resource="guestbook_entries" />} />
@@ -158,6 +163,7 @@ export default function App() {
                 <Route path="operations/meetings" element={<ResourcePage resource="meetings" />} />
                 <Route path="operations/assets" element={<ResourcePage resource="assets" />} />
                 <Route path="operations/bookings" element={<ResourcePage resource="facility_bookings" />} />
+                <Route path="operations/found-items" element={<ResourcePage resource="found_items" />} />
                 <Route path="users" element={<UsersAdmin />} />
                 <Route path="roles" element={<RolesAdmin />} />
                 <Route path="settings" element={<SettingsAdmin />} />

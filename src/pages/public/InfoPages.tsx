@@ -20,6 +20,9 @@ const INFO_CARDS = [
   { to: '/informasi/tautan', icon: 'link', title: 'Tautan Penting', desc: 'Tautan resmi ke layanan pemerintah dan program nasional.' },
   { to: '/informasi/live', icon: 'radio', title: 'Live Streaming', desc: 'Jadwal dan arsip siaran langsung kegiatan sekolah.' },
   { to: '/spmb', icon: 'clipboard-list', title: 'SPMB / PPDB', desc: 'Informasi penerimaan murid baru, formulir pendaftaran, dan pelacakan status.' },
+  { to: '/kalender', icon: 'calendar-days', title: 'Kalender Akademik', desc: 'Agenda kegiatan sekolah per bulan dalam tampilan kalender.' },
+  { to: '/barang-hilang', icon: 'package-open', title: 'Barang Hilang', desc: 'Papan informasi barang hilang dan ditemukan di lingkungan sekolah.' },
+  { to: '/alumni', icon: 'user-round', title: 'Alumni', desc: 'Profil alumni dan kelanjutan pendidikan lulusan sekolah.' },
 ];
 
 export function InfoHub() {

@@ -41,6 +41,7 @@ export const ADMIN_NAV: NavGroup[] = [
     { label: 'Menu Navigasi', to: '/admin/cms/navigation', icon: 'list', perm: 'navigation.manage' },
     { label: 'Profil Sekolah', to: '/admin/cms/profile', icon: 'school', perm: 'profile.manage' },
     { label: 'Guru & Tendik', to: '/admin/people', icon: 'users', perm: 'profile.manage' },
+    { label: 'Alumni', to: '/admin/people/alumni', icon: 'user-round', perm: 'profile.manage' },
     { label: 'Media Manager', to: '/admin/media', icon: 'folder', perm: 'media.manage' },
   ] },
   { title: 'Layanan Publik', items: [
@@ -78,6 +79,7 @@ export const ADMIN_NAV: NavGroup[] = [
     { label: 'Rapat & Notulen', to: '/admin/operations/meetings', icon: 'users', perm: 'operations.manage' },
     { label: 'Inventaris Aset', to: '/admin/operations/assets', icon: 'database', perm: 'operations.manage' },
     { label: 'Peminjaman Fasilitas', to: '/admin/operations/bookings', icon: 'calendar', perm: 'operations.manage' },
+    { label: 'Barang Hilang / Ditemukan', to: '/admin/operations/found-items', icon: 'package-open', perm: 'operations.manage' },
   ] },
   { title: 'Sistem', items: [
     { label: 'Pengguna', to: '/admin/users', icon: 'user-plus', perm: 'users.manage' },

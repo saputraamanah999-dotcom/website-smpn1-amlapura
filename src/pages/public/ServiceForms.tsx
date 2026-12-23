@@ -331,7 +331,7 @@ export function Ppdb() {
   const toast = useToast();
   const { settings } = useSite();
   const open = settings.ppdb_open === 'true';
-  const [form, setForm] = useState({ full_name: '', nisn: '', gender: 'L', birth_place: '', birth_date: '', school_origin: '', parent_name: '', parent_phone: '', address: '', pathway: 'Reguler', consent: false });
+  const [form, setForm] = useState({ full_name: '', nisn: '', gender: 'L', birth_place: '', birth_date: '', school_origin: '', parent_name: '', parent_phone: '', address: '', pathway: 'Reguler', consent: false, source_info: '', source_other: '' });
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sending, setSending] = useState(false);
   const [regNo, setRegNo] = useState<string | null>(null);
@@ -344,8 +344,11 @@ export function Ppdb() {
   const [extraDocType, setExtraDocType] = useState('Kartu Keluarga');
   const [extraBusy, setExtraBusy] = useState(false);
   const [lastBirth, setLastBirth] = useState('');
+  const [savedDraft, setSavedDraft] = useState<any>(null);
   const announcements = useFetch<any>('/api/content?resource=announcements&all=1&limit=30');
   const faqsRes = useFetch<any>('/api/content?resource=faqs');
+  const postersRes = useFetch<any>('/api/content?resource=posters&limit=12');
+  const spmbPosters: any[] = (postersRes.data?.data || []).filter((p: any) => (p.category || '').toLowerCase() === 'spmb' && p.image_url);
   const spmbNews: any[] = (announcements.data?.data || []).filter((a: any) => ['spmb', 'kelulusan'].includes(a.category));
   const spmbFaqs: any[] = (faqsRes.data?.data || []).filter((f: any) => f.category === 'spmb');
   const parseList = (raw: string | undefined): any[] => { try { const v = JSON.parse(raw || '[]'); return Array.isArray(v) ? v : []; } catch { return []; } };
@@ -398,11 +401,17 @@ export function Ppdb() {
     if (Object.keys(errs).length) return;
     setSending(true);
     try {
-      const res = await post<any>('/api/public-forms', { form: 'ppdb', ...form, documents: docs });
+      // Jawaban "Tahu sekolah ini dari mana?" — Lainnya digabung dengan isian bebas.
+      const sourceInfo = form.source_info === 'Lainnya' && form.source_other.trim()
+        ? `Lainnya: ${form.source_other.trim().slice(0, 100)}`
+        : form.source_info;
+      const res = await post<any>('/api/public-forms', { form: 'ppdb', ...form, source_info: sourceInfo, documents: docs });
       setRegNo(res.registration_no);
       setLastBirth(form.birth_date);
       setTrackForm({ code: res.registration_no, birth_date: form.birth_date });
       track('form_submit', { meta: { form: 'ppdb' } });
+      try { localStorage.removeItem('smpn1_spmb_draft'); } catch { /* abaikan */ }
+      setSavedDraft(null);
       toast.success('Pendaftaran berhasil dikirim.');
       setDocs([]);
     } catch (err: any) {
@@ -428,6 +437,23 @@ export function Ppdb() {
     }
   };
 
+  // Draf tersimpan otomatis di peramban pengunjung (tidak dikirim ke server).
+  useEffect(() => {
+    const empty = !form.full_name && !form.nisn && !form.birth_place && !form.school_origin && !form.address;
+    if (empty || regNo) return;
+    try { localStorage.setItem('smpn1_spmb_draft', JSON.stringify(form)); } catch { /* penyimpanan diblokir */ }
+  }, [form, regNo]);
+
+  // Pulihkan draf yang tersimpan saat halaman dibuka lagi.
+  useEffect(() => {
+    try {
+      const raw = localStorage.getItem('smpn1_spmb_draft');
+      if (!raw) return;
+      const d = JSON.parse(raw);
+      if (d && typeof d === 'object' && (d.full_name || d.nisn || d.address)) setSavedDraft(d);
+    } catch { /* data rusak: abaikan */ }
+  }, []);
+
   const steps = [
     { icon: 'clipboard-list', title: 'Isi Formulir', desc: 'Lengkapi data calon peserta didik dan orang tua/wali.' },
     { icon: 'file-search', title: 'Verifikasi Dokumen', desc: 'Panitia memeriksa kelengkapan dan keabsahan data.' },
@@ -449,9 +475,32 @@ export function Ppdb() {
       </PageHero>
 
       <section className="container-school py-10 sm:py-14">
+        {/* Banner foto SPMB: diunggah admin melalui Admin → Galeri → Poster Kampanye (kategori "spmb"),
+            lengkap dengan urutan (sort_order) dan aktif/nonaktif (terbit). */}
+        {spmbPosters.length > 0 && (
+          <div className="no-scrollbar -mx-4 mb-8 flex snap-x snap-mandatory gap-4 overflow-x-auto px-4 sm:mx-0 sm:px-0" aria-label="Banner penerimaan murid baru">
+            {spmbPosters.map((p: any) => (
+              <figure key={p.id} className="w-[82%] shrink-0 snap-center sm:w-[46%] lg:w-[31.5%]">
+                <img src={p.image_url} alt={p.title} className="aspect-[3/4] w-full rounded-[1.5rem] object-cover shadow-[var(--shadow-card)]" loading="lazy" />
+                <figcaption className="mt-2 text-center text-[13px] font-semibold text-navy">{p.title}</figcaption>
+              </figure>
+            ))}
+          </div>
+        )}
+
         {!open && (
           <Notice tone="warning" className="mb-6">
             <strong>Pendaftaran belum dibuka.</strong> Sekolah belum mengaktifkan periode SPMB/PPDB. Formulir di bawah ditampilkan dalam keadaan nonaktif sampai jadwal, jalur, kuota, dan kebijakan resmi ditetapkan (admin dapat mengaktifkannya melalui Pengaturan → SPMB/PPDB).
+          </Notice>
+        )}
+
+        {savedDraft && (
+          <Notice tone="info" className="mb-6">
+            <strong>Draf pendaftaran ditemukan.</strong> Draf tersimpan otomatis di peramban ini.
+            <div className="mt-3 flex flex-wrap gap-2">
+              <Button type="button" size="sm" variant="primary" onClick={() => { setForm((f) => ({ ...f, ...savedDraft, consent: false })); setSavedDraft(null); toast.info('Draf dipulihkan. Periksa kembali isian Anda.'); }}><Icon name="file-text" className="h-4 w-4" /> Lanjutkan Draf</Button>
+              <Button type="button" size="sm" variant="outline" onClick={() => { try { localStorage.removeItem('smpn1_spmb_draft'); } catch { /* abaikan */ } setSavedDraft(null); }}><Icon name="trash" className="h-4 w-4" /> Hapus Draf</Button>
+            </div>
           </Notice>
         )}
 
@@ -584,6 +633,20 @@ export function Ppdb() {
                   <Field label="Alamat lengkap" required error={errors.address} className="sm:col-span-2">
                     <Textarea rows={2} value={form.address} onChange={(e) => setForm((f) => ({ ...f, address: e.target.value }))} placeholder="Alamat domisili calon peserta didik" />
                   </Field>
+                </div>
+                {/* Pertanyaan sumber informasi — data masuk ke grafik sumber di panel admin */}
+                <div className="grid gap-4 rounded-2xl border border-line bg-mist/50 p-4 sm:grid-cols-2">
+                  <Field label="Tahu sekolah ini dari mana?" hint="Jawaban membantu sekolah mengetahui kanal informasi terbaik.">
+                    <Select value={form.source_info} onChange={(e) => setForm((f) => ({ ...f, source_info: e.target.value }))}>
+                      <option value="">Pilih sumber informasi (opsional)</option>
+                      {['Website sekolah', 'TikTok', 'Instagram', 'Facebook', 'YouTube', 'Teman/keluarga', 'SD asal', 'Lainnya'].map((s) => <option key={s} value={s}>{s}</option>)}
+                    </Select>
+                  </Field>
+                  {form.source_info === 'Lainnya' && (
+                    <Field label="Tuliskan sumber lainnya">
+                      <Input value={form.source_other} onChange={(e) => setForm((f) => ({ ...f, source_other: e.target.value }))} maxLength={100} placeholder="Contoh: spanduk, radio, brosur" />
+                    </Field>
+                  )}
                 </div>
                 <div className="rounded-2xl border border-line bg-mist/50 p-4">
                   <p className="text-[13px] font-bold text-navy">Berkas pendukung (opsional, maks. 8 berkas)</p>

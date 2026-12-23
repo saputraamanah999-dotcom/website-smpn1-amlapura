@@ -29,10 +29,12 @@ export function SiteProvider({ children }: { children: ReactNode }) {
       get<{ data: Banner[] }>('/api/content?resource=banners').catch(() => ({ data: [] })),
     ]).then(([s, m, b]) => {
       if (!alive) return;
-      const settingsMap = s.data || {};
+      // Respons API yang tidak valid (mis. fallback HTML saat dev) dianggap kosong,
+      // bukan error — situs tetap tampil dengan nilai default.
+      const settingsMap = (s && typeof s === 'object' && s.data ? s.data : {}) as Record<string, string>;
       setSettings(settingsMap);
-      setMenus(m.data || []);
-      setBanners(b.data || []);
+      setMenus((m && Array.isArray(m.data) ? m.data : []) as MenuItem[]);
+      setBanners((b && Array.isArray(b.data) ? b.data : []) as Banner[]);
       // Favicon awal mengikuti logo sekolah jika sudah diunggah.
       const logo = (settingsMap.logo_url || '').trim();
       const icon = document.querySelector('link[rel="icon"]');

@@ -363,6 +363,9 @@ export default function PublicLayout() {
                 <li><Link to="/informasi/ppid" className="hover:text-white">PPID</Link></li>
                 <li><Link to="/informasi/buku-tamu" className="hover:text-white">Buku Tamu</Link></li>
                 <li><Link to="/informasi/download" className="hover:text-white">Download Center</Link></li>
+                <li><Link to="/kalender" className="hover:text-white">Kalender Akademik</Link></li>
+                <li><Link to="/alumni" className="hover:text-white">Alumni</Link></li>
+                <li><Link to="/barang-hilang" className="hover:text-white">Barang Hilang</Link></li>
                 <li><Link to="/spmb" className="hover:text-white">SPMB / PPDB</Link></li>
                 <li><Link to="/perpustakaan" className="hover:text-white">Perpustakaan</Link></li>
               </ul>

@@ -4,16 +4,7 @@
 // dan sesi aktif dalam 5 menit terakhir (hanya hash sesi anonim).
 import supabase from './_lib/db-client.js';
 import { setCors, fail } from './_lib/http.js';
-
-export function summarizeDaily(rows) {
-  let pv = 0;
-  let uv = 0;
-  for (const r of rows) {
-    pv += r.page_views || 0;
-    uv += r.unique_visitors || 0;
-  }
-  return { page_views: pv, visitors: uv };
-}
+import { summarizeDaily } from './_lib/stats-helper.js';
 
 export default async function handler(req, res) {
   setCors(res);
