@@ -1,10 +1,11 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import Seo from '../../components/Seo';
 import Icon from '../../components/Icon';
 import RichText from '../../components/RichText';
-import SectionDivider from '../../components/SectionDivider';
 import Carousel from '../../components/Carousel';
+import ReviewsHome from '../../components/ReviewsHome';
 import { Accordion, Badge, Button, Card, ErrorState, Input, LinkButton, SectionHeading, Skeleton, cn } from '../../components/ui';
 import { useFetch, useMediaQuery } from '../../lib/hooks';
 import { useSite } from '../../contexts/SiteContext';
@@ -69,7 +70,11 @@ function HeroSlider({ slides, settings, teachers = [] }: { slides: any[]; settin
     return () => clearInterval(t);
   }, [paused, reduceMotion, list.length]);
 
-  useEffect(() => { if (index >= list.length) setIndex(0); }, [index, list.length]);
+  useEffect(() => {
+    if (index < list.length) return;
+    const t = setTimeout(() => setIndex(0), 0);
+    return () => clearTimeout(t);
+  }, [index, list.length]);
 
   const s = list[Math.min(index, list.length - 1)] || list[0];
   const go = (dir: 1 | -1) => setIndex((v) => (v + dir + list.length) % list.length);
@@ -82,6 +87,9 @@ function HeroSlider({ slides, settings, teachers = [] }: { slides: any[]; settin
   const principalPhoto = (settings.principal_photo || '').trim();
   const principalName = (settings.principal_name || '').trim();
   const teacherPhotos = teachers.filter((t: any) => t && t.photo_url).slice(0, 4);
+  const bgPhoto = (settings.hero_bg_image || '').trim();
+  const bgOpacity = Math.min(100, Math.max(0, Number(settings.hero_bg_opacity ?? 35) || 0)) / 100;
+  const ornamentOpacity = Math.min(100, Math.max(0, Number(settings.hero_ornamen_opacity ?? 55) || 0)) / 100;
 
   return (
     <section
@@ -100,13 +108,21 @@ function HeroSlider({ slides, settings, teachers = [] }: { slides: any[]; settin
       aria-roledescription="carousel"
       aria-label="Sorotan beranda"
     >
+      {/* Latar belakang full-bleed: foto yang diunggah admin (atau watermark logo
+          transparan) menutupi seluruh hero, dengan opasitas yang bisa diatur
+          sampai 100%. Garis candi juga full-bleed, bukan hanya di sisi kanan. */}
+      <div className="absolute inset-0 overflow-hidden" aria-hidden="true">
+        <div className="absolute inset-0 bg-[radial-gradient(900px_460px_at_86%_-10%,rgba(232,185,35,0.26),transparent_62%),linear-gradient(118deg,#0A2038_0%,#12355B_48%,#1A4A78_100%)]" />
+        {bgPhoto ? (
+          <img src={bgPhoto} alt="" className="absolute inset-0 h-full w-full object-cover" style={{ opacity: bgOpacity }} loading="eager" />
+        ) : (
+          <img src="/logo-watermark.png" alt="" className="absolute inset-0 m-auto h-full w-full object-contain object-center p-6 sm:p-10 lg:p-16" style={{ opacity: bgOpacity }} loading="eager" />
+        )}
+        <div className="hero-pattern absolute inset-0" style={{ opacity: ornamentOpacity }} />
+      </div>
       {s.image_url ? (
         <img key={`img-${s.id}-${index}`} src={s.image_url} alt={s.alt_text || ''} className="hero-photo absolute inset-0 h-full w-full object-cover" />
-      ) : (
-        <div className="absolute inset-0 bg-[radial-gradient(900px_460px_at_86%_-10%,rgba(232,185,35,0.26),transparent_62%),linear-gradient(118deg,#0A2038_0%,#12355B_48%,#1A4A78_100%)]" aria-hidden="true" />
-      )}
-      <img src={settings.logo_url || '/logo.png'} alt="" aria-hidden="true" className="pointer-events-none absolute -right-16 top-8 w-72 opacity-15 lg:right-10 lg:w-[26rem]" />
-      <div className="hero-ornament pointer-events-none absolute inset-y-0 right-0 hidden w-[46%] sm:block" aria-hidden="true" />
+      ) : null}
       <div className="absolute inset-0 bg-[linear-gradient(100deg,rgba(10,32,56,0.94)_0%,rgba(18,53,91,0.78)_46%,rgba(26,74,120,0.34)_100%)]" />
       <div className="absolute inset-0 opacity-50" style={{ background: `linear-gradient(118deg, ${settings.hero_warna_1 || '#0A2038'}, ${settings.hero_warna_2 || '#1A4A78'})` }} aria-hidden="true" />
 
@@ -206,7 +222,7 @@ function HeroSlider({ slides, settings, teachers = [] }: { slides: any[]; settin
 }
 
 /* ------------------------------- Card primitives ------------------------------ */
-function NewsCard({ n, featured }: { n: any; featured?: boolean }) {
+function NewsCard({ n }: { n: any }) {
   return (
     <Link to={`/berita/${n.slug}`} className="group flex h-full flex-col overflow-hidden rounded-3xl border border-line bg-white shadow-[var(--shadow-card)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[var(--shadow-lift)]">
       <div className="relative h-44 overflow-hidden bg-softblue">
@@ -313,6 +329,7 @@ export default function Home() {
   const ctaBlokDeskripsi = settings.cta_blok_deskripsi || 'Kami membantu Anda menemukan sekolah yang sesuai. Temukan minat, asah kemampuan, dan gali potensi Anda bersama kami.';
   const ctaBlokLabel = settings.cta_blok_label || 'Daftar Sekarang';
   const ctaBlokFoto = (settings.cta_blok_foto || '').trim();
+  const ornamentOpacity = Math.min(100, Math.max(0, Number(settings.hero_ornamen_opacity ?? 55) || 0)) / 100;
   const contactTiles = [
     { icon: 'map-pin', label: 'Alamat', value: settings.address },
     { icon: 'phone', label: 'Telepon', value: settings.phone },
@@ -395,7 +412,7 @@ export default function Home() {
             <div className="min-w-0">
               <p className="text-[13px] font-semibold text-academic">{t('principal', 'Sambutan Kepala Sekolah')}</p>
               <h2 className="mt-3 text-balance font-display text-[26px] font-bold leading-tight text-navy sm:text-4xl">
-                “{stripHtml(principalGreeting || principalPage?.body, 150) || 'Selamat datang di portal resmi sekolah.'}”
+                “{stripHtml(principalGreeting || (principalPage?.is_placeholder ? '' : principalPage?.body), 150) || 'Selamat datang di portal resmi sekolah.'}”
               </h2>
               <div className="mt-6 flex items-center gap-3">
                 <span className="h-px w-10 bg-gold" />
@@ -404,7 +421,7 @@ export default function Home() {
                   <p className="text-[13px] text-muted">{settings.school_name || 'SMP Negeri 1 Amlapura'}</p>
                 </div>
               </div>
-              {principalPage?.body && <RichText html={principalPage.body} className="prose-sm mt-5 hidden sm:block" />}
+              {principalPage?.body && !principalPage.is_placeholder && <RichText html={principalPage.body} className="prose-sm mt-5 hidden sm:block" />}
               <LinkButton to="/halaman/sambutan-kepala-sekolah" variant="soft" size="sm" className="mt-5">Baca selengkapnya <Icon name="arrow-right" className="h-4 w-4" /></LinkButton>
             </div>
           </div>
@@ -512,12 +529,12 @@ export default function Home() {
         <section className="container-school py-8 sm:py-10" aria-label="Ajakan memilih sekolah" data-reveal>
           <div className="relative grid overflow-hidden rounded-[2rem] bg-navy-deep shadow-[var(--shadow-lift)] lg:grid-cols-[0.9fr_1.1fr]">
             <div className="absolute inset-0 bg-[radial-gradient(700px_340px_at_85%_20%,rgba(232,185,35,0.22),transparent_60%),linear-gradient(118deg,#0A2038_0%,#12355B_100%)]" aria-hidden="true" />
-            <div className="hero-ornament pointer-events-none absolute inset-y-0 right-0 hidden w-[42%] opacity-70 lg:block" aria-hidden="true" />
+            <div className="hero-pattern absolute inset-0" style={{ opacity: ornamentOpacity }} aria-hidden="true" />
             <div className="relative hidden items-center justify-center p-6 lg:flex">
               {ctaBlokFoto ? (
                 <img src={ctaBlokFoto} alt="Kegiatan siswa SMP Negeri 1 Amlapura" className="aspect-[4/3] w-full max-w-md rounded-[1.5rem] object-cover shadow-2xl" loading="lazy" />
               ) : (
-                <div className="hero-ornament flex aspect-[4/3] w-full max-w-md items-center justify-center rounded-[1.5rem] border border-white/15 bg-white/5" aria-hidden="true">
+                <div className="flex aspect-[4/3] w-full max-w-md items-center justify-center rounded-[1.5rem] border border-white/15 bg-white/5" aria-hidden="true">
                   <span className="font-display text-6xl font-black text-gold/80">S</span>
                 </div>
               )}
@@ -871,7 +888,7 @@ export default function Home() {
 
       {/* 21. POSTER KAMPANYE */}
       {on('posters') && posters.length > 0 && (
-        <section className="container-school py-12 sm:py-16" data-reveal>
+        <section className="container-school py-12 sm:py-16" id="posters" data-reveal>
           <SectionHeading eyebrow="Kampanye" title={t('posters', 'Poster Kampanye Sekolah')} description="Poster Stop Narkoba, Stop Bullying, dan Stop Miras buatan sekolah." action={seeAll('/informasi/pengumuman', 'Informasi')} />
           <Carousel ariaLabel="Poster kampanye sekolah" itemClass="w-[70%] sm:w-[38%] lg:w-[26%] xl:w-[20%]">
             {posters.slice(0, lim('posters', 6)).map((p: any) => (
@@ -935,7 +952,10 @@ export default function Home() {
         </section>
       )}
 
-      {/* 24. PETA & KONTAK */}
+      {/* 24. ULASAN — tampil di beranda, statistik real-time, lihat semua di /ulasan */}
+      {on('reviews') && <ReviewsHome title={t('reviews', 'Ulasan Warga Sekolah')} />}
+
+      {/* 25. PETA & KONTAK */}
       {on('contact') && (
         <section className="container-school pb-12 sm:pb-16" data-reveal>
           <div className="overflow-hidden rounded-[2rem] bg-navy text-white">

@@ -57,6 +57,17 @@ Field HTML pada CMS (halaman, berita, pengumuman, layanan, dll.) memakai toolbar
 - **Impor CSV:** tombol **Impor CSV** tersedia di Guru & Tendik, Katalog Buku, Data Siswa, Inventaris, Tautan Penting, dan Kategori. Unduh templat → isi → unggah → pratinjau → impor. Baris gagal dilaporkan per baris.
 - **Banner & Popup:** setelah mengubah isi popup dan menyimpan, popup akan tampil lagi bagi pengunjung yang sebelumnya sudah melihat/menutupnya (versi konten berubah).
 
+## Fitur 4.0.0 — Latar hero, ulasan, centang biru, pencarian
+- **Konten → Beranda → Latar Hero Beranda** (`/admin/cms/home`): unggah **foto latar hero** (rasio 16:9) atau tempel URL. Atur **Opasitas foto/logo 0–100** (0 = tidak terlihat, 100 = penuh) dan **Opasitas garis candi 0–100**. Pratinjau live tersedia di kanan. Simpan dengan tombol **Simpan Latar Hero**. Jika foto kosong, watermark logo sekolah yang dipakai; foto menggantikan logo/watermark di belakang hero.
+- **Ulasan** (`/admin/ulasan`): statistik real-time (total, rata-rata, sebaran 1–5 bintang, persentase 4–5 bintang). Setiap ulasan punya:
+  - **Centang biru** — toggle untuk memberi/menghapus tanda verifikasi admin. Centang biru tampil di beranda, halaman `/ulasan`, dan kartu ulasan.
+  - **Balasan** — tulis balasan resmi sekolah lalu Simpan balasan.
+  - **Hapus** — hapus ulasan yang tidak pantas (tidak dapat dibatalkan).
+  - Pencarian nama/isi ulasan tersedia di kanan atas.
+- **Beranda → Section**: section **Ulasan Warga Sekolah** dapat diaktifkan/dinonaktifkan; jumlah kartu diatur di kolom kanan. Statistik dihitung dari tabel `reviews` dan diperbarui otomatis tiap 15 detik.
+- **Pencarian**: ikon kaca pembesar di header membuka modal pencarian live (debounce 300 ms). Tekan Enter/Cari untuk halaman hasil lengkap di `/cari`. Endpoint `/api/search` kini berupa fungsi terpisah, bukan rewrite.
+- **Login admin**: bila “Email atau kata sandi salah”, jalankan `supabase/akun_admin.sql` di SQL Editor. Akun super admin demo: `superadmin@demo.amlapura.sch.id` / `Admin123!` (ganti sandi sebelum produksi).
+
 ## Sistem
 - **Pengguna**: buat akun, atur role, aktif/nonaktif, reset kata sandi sementara.
 - **Role & Permission**: centang izin per role lalu Simpan. Super Admin selalu penuh.

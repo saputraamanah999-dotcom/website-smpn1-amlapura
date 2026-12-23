@@ -1,6 +1,8 @@
 # Platform Digital SMP Negeri 1 Amlapura
 
-**Rilis 3.0.0 (Prompt Eksekusi Penuh v3)** — desain majalah dengan font Fraunces + Plus Jakarta Sans, palet biru laut/biru langit/emas, beranda baru berurutan (hero layar penuh, layanan cepat, banner gambar utuh + kartu SPMB, mengapa memilih, sehari di sekolah, OSIS), SPMB lengkap, OSIS tanpa voting dengan “Tetapkan sebagai Ketua OSIS”, Panduan bergambar + tur + tombol “?”, Backup & ekspor, login Google dihapus, portal siswa/orang tua disembunyikan tanpa menghapus data, “Menunggu data”/“Latar polos” tidak tampil di publik. Laporan: `docs/FIX_REPORT_v3.0.md`.
+**Rilis 4.0.0 (Prompt Perbaikan & Penambahan Fitur v4)** — layar pemuatan awal yang benar-benar terlihat (minimal 1,1 detik, memudar halus, menunggu data situs + sesi + font), latar hero **full-bleed** dengan **opasitas foto/logo 0–100** dan **unggah foto latar dari Admin → Beranda**, garis candi full-bleed dengan opasitas terpisah, navigasi lengkap dengan **submenu dropdown** di desktop dan **drawer mobile beranimasi** (Warga Sekolah, Mading, Informasi, SPMB, dll.), **footer sitemap** dengan media sosial di samping/kanan, **pencarian live** di modal + endpoint `/api/search` langsung, **ulasan di beranda** dengan statistik **real-time** (rata-rata, sebaran 1–5 bintang, persentase kepuasan), **5 wajah bintang animasi** (🤩😃😎😐🥹) pengganti dropdown, halaman `/ulasan` baru, **centang biru verifikasi dari admin** yang bisa ditambah/dihapus, dan **akun admin demo** yang dapat dibuat lewat SQL. Laporan: `docs/FIX_REPORT_v4.0.md`.
+
+**Rilis 3.0.0 (Prompt Eksekusi Penuh v3)** (Prompt Eksekusi Penuh v3)** — desain majalah dengan font Fraunces + Plus Jakarta Sans, palet biru laut/biru langit/emas, beranda baru berurutan (hero layar penuh, layanan cepat, banner gambar utuh + kartu SPMB, mengapa memilih, sehari di sekolah, OSIS), SPMB lengkap, OSIS tanpa voting dengan “Tetapkan sebagai Ketua OSIS”, Panduan bergambar + tur + tombol “?”, Backup & ekspor, login Google dihapus, portal siswa/orang tua disembunyikan tanpa menghapus data, “Menunggu data”/“Latar polos” tidak tampil di publik. Laporan: `docs/FIX_REPORT_v3.0.md`.
 
 **Rilis 2.0.0 (Prompt Lengkap v2)** — perbaikan grafik trafik (batang `%` di kolom `h-full`, bucket WITA, label & tooltip, 7/30/90 hari), teks Aksi Cepat tidak meluber, nama sekolah utuh dua baris, header solid, badge ringkas; tema **Gratha Jnana** (putih gading, biru tua, biru langit, emas, judul serif, pemisah candi bentar + teratai, mode gelap); beranda baru (hero slider, 8 layanan cepat, ticker dapat dijeda, banner SPMB, carousel satu baris, bagian tanpa data disembunyikan); Perpustakaan dengan statistik nyata; Galeri Video dengan pemutar; halaman admin **Beranda (Section & Banner)**; unggah gambar otomatis potong + kompres. Laporan: `docs/FIX_REPORT_v2.0.md`. **Logo:** lambang sekolah yang diunggah admin (`IMG-20261222-WA0039.jpg`, 500×500 JPEG) tampil di header/footer/login/admin/portal/favicon melalui `logo_url`; berkas HD transparan `logo_smpn1_amlapura_hd.png` belum tersedia sehingga belum terpasang (tidak ada logo pengganti yang dibuat).
 
@@ -46,6 +48,18 @@ Deploy: `vercel` (atau tombol deploy). Variabel lingkungan ada di `.env.example`
 | Orang Tua / Wali | `wali@demo.amlapura.sch.id` | `Wali123!` |
 
 Data akademik demo (kelas “VII A (Demo)”, siswa “Siswa Demo”, dsb.) diberi label **Demo** dan dapat dihapus melalui Admin Control Center.
+
+### Cara masuk sebagai admin (bila login gagal)
+
+Akun demo **tidak otomatis dibuat** oleh Supabase. Jika halaman login menampilkan “Email atau kata sandi salah”, buat akun super admin dengan salah satu cara:
+
+1. Supabase Dashboard → **SQL Editor** → New query → paste seluruh isi `supabase/akun_admin.sql` → **Run**. File ini idempotent (aman dijalankan berulang; sandi demo direset ke `Admin123!` agar login berhasil).
+2. Lalu buka `/login` dan masuk dengan:
+   - Email: `superadmin@demo.amlapura.sch.id`
+   - Kata sandi: `Admin123!`
+3. Alternatif: jalankan `supabase/migrasi_v6.sql` (sudah termasuk akun demo + menu + ulasan + latar hero) atau `supabase/setup_lengkap.sql` untuk instalasi baru.
+
+Setelah masuk, ganti sandi demo dari **Admin → Pengguna** sebelum publikasi, dan hapus/dinonaktifkan akun demo lain.
 
 ## Fitur utama
 

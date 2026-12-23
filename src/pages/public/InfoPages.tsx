@@ -1,11 +1,12 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useMemo, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import Seo from '../../components/Seo';
 import Icon from '../../components/Icon';
 import RichText from '../../components/RichText';
-import { Accordion, Badge, Button, Card, EmptyState, ErrorState, Field, Input, LinkButton, Notice, PageHero, Pagination, SectionHeading, Select, Skeleton, Textarea, cn, useToast } from '../../components/ui';
+import { Accordion, Badge, Button, Card, EmptyState, ErrorState, Field, Input, LinkButton, Notice, PageHero, Pagination, SectionHeading, Select, Skeleton, Textarea, useToast } from '../../components/ui';
 import { useFetch, useDebounced } from '../../lib/hooks';
-import { fmtBytes, fmtDate, statusLabel, statusTone } from '../../lib/format';
+import { fmtDate, statusLabel, statusTone } from '../../lib/format';
 import { get, post } from '../../lib/api';
 import { track } from '../../lib/analytics';
 
@@ -50,13 +51,22 @@ export function Announcements() {
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const debounced = useDebounced(search, 350);
-  const { data, loading, error, reload } = useFetch<any>(`/api/content?resource=announcements&all=1&limit=8&page=${page}&search=${encodeURIComponent(debounced)}`, [page, debounced]);
+  const [params] = useSearchParams();
+  const category = params.get('kategori') || '';
+  const categoryLabel = category === 'kelulusan' ? 'Kelulusan' : category === 'spmb' ? 'SPMB / PPDB' : category;
+  const { data, loading, error, reload } = useFetch<any>(`/api/content?resource=announcements&all=1&limit=8&page=${page}&search=${encodeURIComponent(debounced)}&category=${encodeURIComponent(category)}`, [page, debounced, category]);
 
   return (
     <>
       <Seo title="Pengumuman — SMP Negeri 1 Amlapura" description="Arsip pengumuman resmi SMP Negeri 1 Amlapura." />
       <PageHero title="Pengumuman" subtitle="Arsip pengumuman resmi sekolah. Pengumuman terbaru juga tampil pada banner dan portal warga sekolah." crumbs={[{ label: 'Beranda', to: '/' }, { label: 'Informasi', to: '/informasi' }, { label: 'Pengumuman' }]} />
       <section className="container-school py-10 sm:py-14">
+        {category && (
+          <div className="mx-auto mb-4 flex max-w-xl flex-wrap items-center gap-2 rounded-2xl border border-line bg-white px-4 py-2.5 text-[13px] text-slate-600">
+            <Badge tone="blue">Kategori: {categoryLabel}</Badge>
+            <Link to="/informasi/pengumuman" className="ml-auto font-semibold text-academic hover:underline">Semua pengumuman</Link>
+          </div>
+        )}
         <div className="relative mx-auto mb-8 max-w-xl">
           <Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
           <Input value={search} onChange={(e) => { setSearch(e.target.value); setPage(1); }} placeholder="Cari pengumuman…" className="pl-10" aria-label="Cari pengumuman" />

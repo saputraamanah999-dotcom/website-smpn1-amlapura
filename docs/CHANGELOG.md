@@ -1,5 +1,18 @@
 # Changelog
 
+## 4.0.0 — 2026-12-23 (Prompt Perbaikan & Penambahan Fitur v4)
+- **Loading awal:** `BootScreen` tampil minimal 1,1 detik, menunggu data situs + sesi + font (maks 6 detik), memudar halus 0,65 detik. Menggantikan spinner yang langsung hilang.
+- **Latar hero:** full-bleed, opasitas foto/logo 0–100, opasitas garis candi 0–100, unggah foto latar dari Admin → Beranda. Watermark logo transparan `public/logo-watermark.png`.
+- **Navigasi:** menu Warga Sekolah & Mading + submenu lengkap; ikon semua menu; drawer mobile beranimasi dan submenu accordion; tidak ada lagi ikon “bola”.
+- **Footer:** sitemap 4 kolom + sosmed ikon di samping/kanan + pita statistik/situs terkait.
+- **Pencarian:** modal live search (debounce 300 ms), endpoint `/api/search` langsung, hasil lebih lengkap (menu, guru, FAQ, galeri, video), dev proxy Vite.
+- **Ulasan:** 5 wajah bintang animasi (🤩😃😎😐🥹), halaman `/ulasan` baru, ulasan + statistik real-time di beranda, filter 5–1 bintang, “Muat lebih banyak”, centang biru verifikasi dari admin, balasan sekolah.
+- **Admin:** `/admin/ulasan` dengan statistik, pencarian, balas, toggle centang biru, hapus; **Latar Hero Beranda** di `/admin/cms/home`.
+- **Login:** `supabase/akun_admin.sql` + akun demo di migrasi v6; catatan cara masuk di halaman login.
+- **Performa:** manualChunks; chunk utama ±1.027 kB → ±619 kB.
+- **Dokumentasi:** `docs/FIX_REPORT_v4.0.md`, panduan admin diperbarui.
+
+
 ## 3.0.0 — 2026-12-22 (Prompt Eksekusi Penuh v3)
 - **Desain majalah:** font Fraunces (judul) + Plus Jakarta Sans (isi) di-host sendiri; palet putih / biru laut #12355B / biru langit #3BA7E0 / emas #E8B923 / merah #C8362D / selingan #EAF6FD; ikon kilau & kapital renggang dihapus; mode gelap dengan kontras baru; isi minimal 15 px.
 - **Beranda baru berurutan:** hero slider layar penuh (geser jari, otomatis, panah & titik di dalam slide, Ken Burns), menu layanan cepat bersih, sambutan kepala sekolah, sorotan berita editorial, berita terbaru, **banner gambar utuh selebar layar + kartu SPMB di bawahnya** (tidak bertumpuk), mengapa memilih sekolah, program unggulan, sehari di sekolah (garis waktu terisi), OSIS, ekstrakurikuler, prestasi, fasilitas, galeri, video, perpustakaan, mading, agenda, guru, download, poster, mitra, FAQ, peta/kontak; reveal saat digulir, transisi halaman, angka berhitung; bagian tanpa data disembunyikan.

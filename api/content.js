@@ -23,7 +23,7 @@ async function settingsMap() {
 async function paged(table, { select = '*', page = 1, limit = 12, order = 'created_at', asc = false, search = '', searchCols = [], filters = [], count = true, orExpr = null } = {}) {
   let q = supabase.from(table).select(select, count ? { count: 'exact' } : {});
   if (orExpr) q = q.or(orExpr);
-  for (const [col, val] of filters) q = q.eq(col, val);
+  for (const [col, val] of filters) q = Array.isArray(val) ? q.in(col, val) : q.eq(col, val);
   if (search && searchCols.length) {
     const s = search.replace(/[,()%]/g, ' ').trim();
     if (s) q = q.or(searchCols.map((c) => `${c}.ilike.%${s}%`).join(','));
@@ -178,11 +178,15 @@ export default async function handler(req, res) {
       }
 
       case 'announcements': {
+        const filters = [['status', 'published']];
+        if (req.query.category) filters.push(['category', req.query.category]);
         if (req.query.all === '1') {
-          const out = await paged('announcements', { select: 'id,title,body,category,priority,cta_label,cta_url,created_at,is_banner', page, limit, order: 'created_at', search, searchCols: ['title'], filters: [['status', 'published']] });
+          const out = await paged('announcements', { select: 'id,title,body,category,priority,cta_label,cta_url,created_at,is_banner', page, limit, order: 'created_at', search, searchCols: ['title'], filters });
           return res.status(200).json(out);
         }
-        const { data, error } = await supabase.from('announcements').select('id,title,body,category,priority,cta_label,cta_url,start_date,end_date,is_banner,created_at').eq('status', 'published').or(`start_date.is.null,start_date.lte.${nowIso()}`).or(`end_date.is.null,end_date.gte.${nowIso()}`).order('created_at', { ascending: false }).limit(12);
+        let q = supabase.from('announcements').select('id,title,body,category,priority,cta_label,cta_url,start_date,end_at,is_banner,created_at').eq('status', 'published');
+        if (req.query.category) q = q.eq('category', req.query.category);
+        const { data, error } = await q.or(`start_date.is.null,start_date.lte.${nowIso()}`).or(`end_date.is.null,end_date.gte.${nowIso()}`).order('created_at', { ascending: false }).limit(12);
         if (error) throw error;
         return res.status(200).json({ data: data || [] });
       }
@@ -331,6 +335,11 @@ export default async function handler(req, res) {
           const { data: cat } = await supabase.from('book_categories').select('id').eq('slug', req.query.category).maybeSingle();
           if (!cat) return res.status(200).json({ data: [], count: 0, page, limit, pages: 1 });
           filters.push(['category_id', cat.id]);
+        }
+        if (req.query.digital === '1') {
+          const { data: dig } = await supabase.from('book_digital').select('book_id').limit(2000);
+          const ids = [...new Set((dig || []).map((d) => d.book_id).filter(Number.isFinite))];
+          filters.push(['id', ids.length ? ids : [0]]);
         }
         const out = await paged('books', { select: 'id,title,author,publisher,year,isbn,cover_url,language,summary,shelf,inventory_code,total_copies,available_copies,book_categories(name,slug)', page, limit, order: 'title', asc: true, search, searchCols: ['title', 'author', 'isbn'], filters });
         if (req.query.available === '1') out.data = out.data.filter((b) => (b.available_copies || 0) > 0);

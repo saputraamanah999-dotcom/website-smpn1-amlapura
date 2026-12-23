@@ -5,6 +5,7 @@ import { createHmac } from 'node:crypto';
 import supabase from './db-client.js';
 import { getAuth, can, ALL_ROLES } from './auth.js';
 import { setCors, clean, randomCode, writeAudit, fail, rateLimit, getIp } from './http.js';
+import { computeReviewStats } from './review-stats.js';
 
 /* ================= me ================= */
 export const me = async function handler(req, res) {
@@ -195,7 +196,7 @@ export const cases = async function handler(req, res) {
 }
 
 /* ================= reviews ================= */
-const PUBLIC = 'id,name,rating,body,reply,replied_at,created_at';
+const PUBLIC = 'id,name,rating,body,reply,replied_at,created_at,is_verified';
 
 export const reviews = async function handler(req, res) {
   setCors(res);
@@ -203,6 +204,21 @@ export const reviews = async function handler(req, res) {
   try {
     const b = req.body || {};
     if (req.method === 'GET') {
+      // Ringkasan real-time: total, rata-rata, sebaran 1–5 bintang, persentasi
+      // ulasan positif (4–5), dan jumlah yang sudah diberi centang biru admin.
+      if (req.query.stats === '1') {
+        const { data, error } = await supabase
+          .from('reviews')
+          .select('id,rating,is_verified,created_at,name,body,reply,replied_at')
+          .order('created_at', { ascending: false })
+          .limit(5000);
+        if (error) throw error;
+        const rows = data || [];
+        return res.status(200).json({
+          stats: computeReviewStats(rows),
+          recent: rows.slice(0, 6),
+        });
+      }
       const { data, error } = await supabase.from('reviews').select(PUBLIC).order('created_at', { ascending: false }).limit(200);
       if (error) throw error;
       return res.status(200).json({ data });
@@ -227,15 +243,29 @@ export const reviews = async function handler(req, res) {
     const ctx = await getAuth(req);
     if (!can(ctx, 'settings.manage')) return fail(res, 403, 'Akses ditolak.');
     const id = Number(b.id);
+    if (!Number.isFinite(id)) return fail(res, 400, 'ID ulasan tidak valid.');
     let q;
     if (req.method === 'PUT') {
-      const reply = clean(b.reply, 800) || null;
-      q = supabase.from('reviews').update({ reply, replied_at: reply ? new Date().toISOString() : null }).eq('id', id);
+      const patch = {};
+      let changed = false;
+      if ('reply' in b) {
+        const reply = clean(b.reply, 800) || null;
+        patch.reply = reply;
+        patch.replied_at = reply ? new Date().toISOString() : null;
+        changed = true;
+      }
+      // Centang biru: hanya admin berizin settings.manage yang bisa mengubah.
+      if ('is_verified' in b) {
+        patch.is_verified = b.is_verified === true || b.is_verified === 'true' || b.is_verified === 1;
+        changed = true;
+      }
+      if (!changed) return fail(res, 400, 'Tidak ada perubahan yang dikirim.');
+      q = supabase.from('reviews').update(patch).eq('id', id);
     } else if (req.method === 'DELETE') q = supabase.from('reviews').delete().eq('id', id);
     else return fail(res, 405, 'Metode tidak didukung.');
     const { error } = await q;
     if (error) throw error;
-    await writeAudit(supabase, ctx, req.method, 'reviews', id);
+    await writeAudit(supabase, ctx, req.method, 'reviews', id, { is_verified: b.is_verified });
     return res.status(200).json({ ok: true });
   } catch (err) {
     console.error('reviews API:', err);
@@ -244,41 +274,61 @@ export const reviews = async function handler(req, res) {
 }
 
 /* ================= search ================= */
-const nowIso = () => new Date().toISOString();
-
 export const search = async function handler(req, res) {
   setCors(res);
   if (req.method === 'OPTIONS') return res.status(204).end();
   if (req.method !== 'GET') return fail(res, 405, 'Metode tidak diizinkan.');
+  const started = Date.now();
   try {
     const q = clean(req.query.q || '', 60);
-    if (q.length < 2) return res.status(200).json({ q, groups: [], total: 0 });
-    const s = q.replace(/[,()%]/g, ' ').trim();
+    if (q.length < 2) return res.status(200).json({ q, groups: [], total: 0, took_ms: 0 });
+    const s = q.replace(/[,()%_*]/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!s) return res.status(200).json({ q, groups: [], total: 0, took_ms: 0 });
     const like = `%${s}%`;
-    const newsOr = `status.eq.published,and(status.eq.scheduled,scheduled_at.lte.${nowIso()})`;
-    const [pages, news, announcements, agendas, documents, books, services, works] = await Promise.all([
-      supabase.from('pages').select('id,title,slug,subtitle').eq('is_published', true).or(`title.ilike.${like},subtitle.ilike.${like}`).limit(5),
-      supabase.from('news').select('id,title,slug,excerpt,published_at').or(newsOr).or(`title.ilike.${like},excerpt.ilike.${like}`).order('published_at', { ascending: false }).limit(6),
-      supabase.from('announcements').select('id,title,body,category,created_at').eq('status', 'published').or(`title.ilike.${like},body.ilike.${like}`).limit(4),
-      supabase.from('agendas').select('id,title,slug,start_at,location').eq('is_published', true).or(`title.ilike.${like},location.ilike.${like}`).limit(4),
-      supabase.from('documents').select('id,title,description,file_url,category').eq('is_published', true).or(`title.ilike.${like},description.ilike.${like}`).limit(4),
-      supabase.from('books').select('id,title,author,summary').eq('is_published', true).or(`title.ilike.${like},author.ilike.${like}`).limit(5),
-      supabase.from('services').select('id,name,slug,description').eq('is_published', true).or(`name.ilike.${like},description.ilike.${like}`).limit(4),
-      supabase.from('student_works').select('id,title,slug,description,author_name').eq('status', 'published').or(`title.ilike.${like},description.ilike.${like},author_name.ilike.${like}`).limit(4),
-    ]);
-    const strip = (h) => (h || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180);
+    const titleLike = `title.ilike.${like}`;
+
+    // Tiap sumber dijalankan terpisah; satu tabel yang gagal tidak mematikan
+    // seluruh pencarian. Semua hanya membaca baris yang sudah terbit.
+    const jobs = [
+      ['pages', supabase.from('pages').select('id,title,slug,subtitle,body,updated_at').eq('is_published', true).or(`${titleLike},subtitle.ilike.${like},body.ilike.${like}`).limit(6)],
+      ['news', supabase.from('news').select('id,title,slug,excerpt,cover_url,published_at').eq('status', 'published').or(`${titleLike},excerpt.ilike.${like},tags.ilike.${like}`).order('published_at', { ascending: false }).limit(6)],
+      ['announcements', supabase.from('announcements').select('id,title,body,category,created_at').eq('status', 'published').or(`${titleLike},body.ilike.${like}`).limit(4)],
+      ['agendas', supabase.from('agendas').select('id,title,slug,start_at,end_at,location').eq('is_published', true).or(`${titleLike},location.ilike.${like}`).limit(4)],
+      ['documents', supabase.from('documents').select('id,title,description,file_url,category').eq('is_published', true).or(`${titleLike},description.ilike.${like}`).limit(4)],
+      ['books', supabase.from('books').select('id,title,author,summary,cover_url').eq('is_published', true).or(`${titleLike},author.ilike.${like},summary.ilike.${like}`).limit(5)],
+      ['services', supabase.from('services').select('id,name,slug,description').eq('is_published', true).or(`name.ilike.${like},description.ilike.${like}`).limit(4)],
+      ['works', supabase.from('student_works').select('id,title,slug,description,author_name').eq('status', 'published').or(`${titleLike},description.ilike.${like},author_name.ilike.${like}`).limit(4)],
+      ['galleries', supabase.from('galleries').select('id,title,slug,description,cover_url').eq('is_published', true).or(`${titleLike},description.ilike.${like}`).limit(4)],
+      ['videos', supabase.from('videos').select('id,title,description,url,thumbnail_url,platform').eq('is_published', true).or(`${titleLike},description.ilike.${like}`).limit(4)],
+      ['teachers', supabase.from('teachers').select('id,full_name,position,subject').eq('is_published', true).or(`full_name.ilike.${like},position.ilike.${like},subject.ilike.${like}`).limit(4)],
+      ['faqs', supabase.from('faqs').select('id,question,answer').eq('is_published', true).or(`question.ilike.${like},answer.ilike.${like}`).limit(3)],
+      ['menus', supabase.from('navigation_menus').select('id,label,url,parent_id').eq('is_visible', true).or(`label.ilike.${like},url.ilike.${like}`).limit(8)],
+    ];
+    const settled = await Promise.allSettled(jobs.map(([, p]) => p));
+    const rows = {};
+    settled.forEach((r, i) => {
+      const key = jobs[i][0];
+      rows[key] = r.status === 'fulfilled' && !r.value.error ? (r.value.data || []) : [];
+    });
+
+    const strip = (h) => (h || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 200);
     const groups = [
-      { type: 'Berita', items: (news.data || []).map((r) => ({ title: r.title, excerpt: r.excerpt || '', url: `/berita/${r.slug}`, meta: (r.published_at || '').slice(0, 10) })) },
-      { type: 'Halaman', items: (pages.data || []).map((r) => ({ title: r.title, excerpt: r.subtitle || '', url: `/halaman/${r.slug}`, meta: 'Halaman' })) },
-      { type: 'Pengumuman', items: (announcements.data || []).map((r) => ({ title: r.title, excerpt: strip(r.body), url: '/informasi/pengumuman', meta: r.category || 'Pengumuman' })) },
-      { type: 'Agenda', items: (agendas.data || []).map((r) => ({ title: r.title, excerpt: r.location || '', url: '/akademik#agenda', meta: (r.start_at || '').slice(0, 10) })) },
-      { type: 'Dokumen', items: (documents.data || []).map((r) => ({ title: r.title, excerpt: r.description || '', url: '/informasi/download', meta: r.category || 'Dokumen' })) },
-      { type: 'Perpustakaan', items: (books.data || []).map((r) => ({ title: r.title, excerpt: r.author || '', url: `/perpustakaan/${r.id}`, meta: 'Katalog buku' })) },
-      { type: 'Layanan', items: (services.data || []).map((r) => ({ title: r.name, excerpt: strip(r.description), url: '/informasi/layanan', meta: 'Layanan' })) },
-      { type: 'Mading', items: (works.data || []).map((r) => ({ title: r.title, excerpt: r.description || '', url: `/mading/karya/${r.slug}`, meta: r.author_name || 'Karya siswa' })) },
+      { type: 'Halaman', items: (rows.pages || []).map((r) => ({ title: r.title, excerpt: r.subtitle || strip(r.body), url: `/halaman/${r.slug}`, meta: 'Halaman' })) },
+      { type: 'Berita', items: (rows.news || []).map((r) => ({ title: r.title, excerpt: r.excerpt || '', url: `/berita/${r.slug}`, meta: (r.published_at || '').slice(0, 10) })) },
+      { type: 'Pengumuman', items: (rows.announcements || []).map((r) => ({ title: r.title, excerpt: strip(r.body), url: '/informasi/pengumuman', meta: r.category || 'Pengumuman' })) },
+      { type: 'Agenda', items: (rows.agendas || []).map((r) => ({ title: r.title, excerpt: r.location || '', url: '/akademik#agenda', meta: (r.start_at || '').slice(0, 10) })) },
+      { type: 'Dokumen', items: (rows.documents || []).map((r) => ({ title: r.title, excerpt: r.description || '', url: '/informasi/download', meta: r.category || 'Dokumen' })) },
+      { type: 'Perpustakaan', items: (rows.books || []).map((r) => ({ title: r.title, excerpt: r.author || '', url: `/perpustakaan/${r.id}`, meta: 'Katalog buku' })) },
+      { type: 'Layanan', items: (rows.services || []).map((r) => ({ title: r.name, excerpt: strip(r.description), url: '/informasi/layanan', meta: 'Layanan' })) },
+      { type: 'Mading', items: (rows.works || []).map((r) => ({ title: r.title, excerpt: r.description || '', url: `/mading/karya/${r.slug}`, meta: r.author_name || 'Karya siswa' })) },
+      { type: 'Galeri', items: (rows.galleries || []).map((r) => ({ title: r.title, excerpt: r.description || '', url: `/galeri/${r.slug}`, meta: 'Album' })) },
+      { type: 'Video', items: (rows.videos || []).map((r) => ({ title: r.title, excerpt: r.description || '', url: '/galeri#video', meta: r.platform || 'Video' })) },
+      { type: 'Guru & Tendik', items: (rows.teachers || []).map((r) => ({ title: r.full_name, excerpt: [r.position, r.subject].filter(Boolean).join(' · '), url: '/warga-sekolah', meta: 'Warga sekolah' })) },
+      { type: 'FAQ', items: (rows.faqs || []).map((r) => ({ title: r.question, excerpt: strip(r.answer), url: '/informasi/faq', meta: 'FAQ' })) },
+      { type: 'Menu', items: (rows.menus || []).map((r) => ({ title: r.label, excerpt: r.url, url: r.url, meta: r.parent_id ? 'Submenu' : 'Navigasi' })) },
     ].filter((g) => g.items.length);
     const total = groups.reduce((n, g) => n + g.items.length, 0);
-    return res.status(200).json({ q, groups, total });
+    return res.status(200).json({ q, groups, total, took_ms: Date.now() - started });
   } catch (err) {
     console.error('search API error:', err);
     return res.status(500).json({ error: err.message || 'Terjadi kesalahan pada server.' });

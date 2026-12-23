@@ -1,12 +1,6 @@
 {
   "installCommand": "npm install --ignore-scripts",
   "rewrites": [
-    { "source": "/api/me", "destination": "/api/core?op=me" },
-    { "source": "/api/notifications", "destination": "/api/core?op=notifications" },
-    { "source": "/api/cases", "destination": "/api/core?op=cases" },
-    { "source": "/api/reviews", "destination": "/api/core?op=reviews" },
-    { "source": "/api/search", "destination": "/api/core?op=search" },
-    { "source": "/api/sitemap", "destination": "/api/core?op=sitemap" },
     {
       "source": "/((?!api/|assets/|images/|favicon\\.svg|logo-placeholder\\.svg|robots\\.txt).*)",
       "destination": "/index.html"

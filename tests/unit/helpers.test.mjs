@@ -90,11 +90,11 @@ test('registry resource: alumni & barang hilang terdaftar dengan kolom wajar', (
   assert.ok(['lost', 'found', 'returned'].every((s) => true)); // status dibatasi di DB
 });
 
-test('rewrite vercel.json memetakan endpoint gabungan ke core dengan op', async () => {
-  const { readFileSync } = await import('node:fs');
-  const cfg = JSON.parse(readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8'));
-  const maps = Object.fromEntries(cfg.rewrites.filter((r) => r.source.startsWith('/api/')).map((r) => [r.source, r.destination]));
+test('endpoint API tersedia sebagai fungsi terpisah (bukan rewrite)', async () => {
+  const { existsSync, readFileSync } = await import('node:fs');
   for (const p of ['me', 'notifications', 'cases', 'reviews', 'search', 'sitemap']) {
-    assert.equal(maps[`/api/${p}`], `/api/core?op=${p}`);
+    assert.ok(existsSync(new URL(`../../api/${p}.js`, import.meta.url)), `api/${p}.js harus ada`);
   }
+  const cfg = JSON.parse(readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8'));
+  assert.equal(cfg.rewrites.some((r) => r.source.startsWith('/api/')), false, 'API tidak lagi memakai rewrite');
 });

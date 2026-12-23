@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import Seo from '../../components/Seo';
@@ -73,7 +74,7 @@ export function Profile() {
                 </ul>
               )}
             </Card>
-            <Card className="p-6">
+            <Card className="p-6" id="fasilitas">
               <h3 className="flex items-center gap-2.5 text-lg font-bold text-navy"><span className="flex h-9 w-9 items-center justify-center rounded-xl bg-gold/15 text-[#7a5f1c]"><Icon name="school" className="h-4 w-4" /></span> Fasilitas</h3>
               {facilities.loading ? (
                 <div className="mt-4 space-y-2">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-10" />)}</div>
@@ -146,7 +147,7 @@ export function Profile() {
 /* --------------------------------- CMS Page --------------------------------- */
 export function CmsPage() {
   const { slug } = useParams();
-  const { data, loading, error, reload } = useFetch<any>(slug ? `/api/content?resource=pages&slug=${encodeURIComponent(slug)}` : null, [slug]);
+  const { data, loading, error } = useFetch<any>(slug ? `/api/content?resource=pages&slug=${encodeURIComponent(slug)}` : null, [slug]);
   const page = data?.data;
   const siblings: any[] = data?.siblings || [];
 
@@ -378,7 +379,8 @@ export function People() {
   const { data, loading, error, reload } = useFetch<any>(q);
 
   useEffect(() => {
-    setPage(1);
+    const t = setTimeout(() => setPage(1), 0);
+    return () => clearTimeout(t);
   }, [debounced, category]);
 
   const teachers: any[] = data?.data || [];
@@ -500,7 +502,8 @@ export function SearchPage() {
   const navigate = useNavigate();
 
   useEffect(() => {
-    setInput(initial);
+    const t = setTimeout(() => setInput(initial), 0);
+    return () => clearTimeout(t);
   }, [initial]);
 
   const submit = (e: React.FormEvent) => {

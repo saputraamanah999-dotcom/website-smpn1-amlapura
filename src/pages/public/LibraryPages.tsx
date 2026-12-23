@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import Seo from '../../components/Seo';
@@ -7,7 +8,6 @@ import { Avatar, Badge, Breadcrumbs, Button, Card, Checkbox, EmptyState, ErrorSt
 import { useFetch, useDebounced } from '../../lib/hooks';
 import { useAuth } from '../../contexts/AuthContext';
 import { post } from '../../lib/api';
-import { fmtDate } from '../../lib/format';
 
 function BookCover({ book, className }: { book: any; className?: string }) {
   return (
@@ -28,18 +28,20 @@ export function LibraryPage() {
   const debounced = useDebounced(search, 350);
   const [category, setCategory] = useState(params.get('category') || '');
   const [available, setAvailable] = useState(false);
+  const digital = params.get('digital') === '1';
   const [page, setPage] = useState(1);
   const cats = useFetch<any>('/api/content?resource=book_categories');
   const statsRes = useFetch<any>('/api/content?resource=library_stats');
   const staffRes = useFetch<any>('/api/content?resource=teachers&category=tendik&limit=12');
-  const q = `/api/content?resource=books&limit=12&page=${page}&search=${encodeURIComponent(debounced)}&category=${encodeURIComponent(category)}${available ? '&available=1' : ''}`;
-  const { data, loading, error, reload } = useFetch<any>(q, [page, debounced, category, available]);
+  const q = `/api/content?resource=books&limit=12&page=${page}&search=${encodeURIComponent(debounced)}&category=${encodeURIComponent(category)}${available ? '&available=1' : ''}${digital ? '&digital=1' : ''}`;
+  const { data, loading, error, reload } = useFetch<any>(q, [page, debounced, category, available, digital]);
   const stats = statsRes.data?.data || null;
   const librarians: any[] = (staffRes.data?.data || []).filter((t: any) => /pustaka/i.test(`${t.position || ''} ${t.subject || ''}`));
 
   useEffect(() => {
-    setPage(1);
-  }, [debounced, category, available]);
+    const t = setTimeout(() => setPage(1), 0);
+    return () => clearTimeout(t);
+  }, [debounced, category, available, digital]);
 
   useEffect(() => {
     const next: Record<string, string> = {};
@@ -47,7 +49,7 @@ export function LibraryPage() {
     if (category) next.category = category;
     setParams(next, { replace: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [debounced, category]);
+  }, [debounced, category, digital]);
 
   return (
     <>
@@ -122,6 +124,13 @@ export function LibraryPage() {
             </Card>
           )}
         </div>
+        {digital && (
+          <div className="mb-4 flex flex-wrap items-center gap-2 rounded-2xl border border-line bg-white px-4 py-2.5 text-[13px] text-slate-600">
+            <Badge tone="blue">Koleksi digital</Badge>
+            <span className="text-[12.5px]">Menampilkan buku yang memiliki berkas digital.</span>
+            <Link to="/perpustakaan" className="ml-auto font-semibold text-academic hover:underline">Tampilkan semua buku</Link>
+          </div>
+        )}
         <Card className="mb-8 p-4">
           <div className="grid gap-3 md:grid-cols-[1fr_220px_auto]">
             <div className="relative">
@@ -197,7 +206,7 @@ export function BookDetail() {
   const { id } = useParams();
   const { user, can } = useAuth();
   const toast = useToast();
-  const { data, loading, error, reload } = useFetch<any>(id ? `/api/content?resource=books&id=${encodeURIComponent(id)}` : null, [id]);
+  const { data, loading, error } = useFetch<any>(id ? `/api/content?resource=books&id=${encodeURIComponent(id)}` : null, [id]);
   const [busy, setBusy] = useState(false);
   const [reserved, setReserved] = useState(false);
 

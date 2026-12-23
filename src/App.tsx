@@ -6,6 +6,7 @@ import { ToastProvider } from './components/ui';
 import PublicLayout from './components/PublicLayout';
 import AdminLayout from './components/AdminLayout';
 import PortalLayout from './components/PortalLayout';
+import BootScreen from './components/BootScreen';
 import Home from './pages/public/Home';
 import { Profile, CmsPage, Academic, People, SearchPage, NotFound } from './pages/public/CorePages';
 import OsisPage from './pages/public/OsisPage';
@@ -35,6 +36,7 @@ const NotificationsAdmin = lazy(() => import('./pages/admin/NotificationsAdmin')
 const AnnouncementManager = lazy(() => import('./pages/admin/AnnouncementManager'));
 const HomeSettings = lazy(() => import('./pages/admin/HomeSettings'));
 const Reviews = lazy(() => import('./pages/public/Reviews'));
+const ReviewsAdmin = lazy(() => import('./pages/admin/ReviewsAdmin'));
 const Guide = lazy(() => import('./pages/admin/Guide'));
 const BackupAdmin = lazy(() => import('./pages/admin/BackupAdmin'));
 const PpdbAdmin = lazy(() => import('./pages/admin/PpdbAdmin'));
@@ -60,6 +62,7 @@ export default function App() {
     <BrowserRouter>
       <AuthProvider>
         <SiteProvider>
+          <BootScreen />
           <ToastProvider>
             <Routes>
               <Route element={<PublicLayout />}>
@@ -108,7 +111,7 @@ export default function App() {
                 <Route path="analytics" element={<AnalyticsPage />} />
                 <Route path="modules" element={<ResourcePage resource="module_status" />} />
                 <Route path="notifications" element={<NotificationsAdmin />} />
-                <Route path="ulasan" element={<Reviews admin />} />
+                <Route path="ulasan" element={<ReviewsAdmin />} />
                 <Route path="panduan" element={<Guide />} />
                 <Route path="backup" element={<BackupAdmin />} />
                 <Route path="osis" element={<OsisAdmin />} />

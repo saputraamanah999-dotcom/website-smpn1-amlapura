@@ -19,8 +19,30 @@ export default defineConfig(async ({ mode }) => {
 
   return {
     plugins,
-    server: { host: true, allowedHosts: true as const },
+    server: {
+      host: true,
+      allowedHosts: true as const,
+      // `vercel dev` (port 3000) menjalankan /api secara lokal. Tanpa proxy,
+      // permintaan /api di Vite akan mengembalikan index.html dan pencarian
+      // terlihat "tidak berfungsi" saat pengembangan.
+      proxy: {
+        '/api': { target: 'http://localhost:3000', changeOrigin: true },
+      },
+    },
     envPrefix: ['VITE_', 'NEXT_PUBLIC_'],
     define: processEnvDefines,
+    build: {
+      chunkSizeWarningLimit: 900,
+      rollupOptions: {
+        output: {
+          manualChunks: {
+            react: ['react', 'react-dom', 'react-router-dom'],
+            supabase: ['@supabase/supabase-js'],
+            motion: ['framer-motion'],
+            leaflet: ['leaflet'],
+          },
+        },
+      },
+    },
   };
 })

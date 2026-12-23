@@ -1,18 +1,24 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useMemo, useState } from 'react';
 import Icon from '../../components/Icon';
-import { Badge, Button, Card, EmptyState, ErrorState, Field, Input, SectionHeading, Skeleton, Textarea, Toggle, UploadButton, cn, useToast } from '../../components/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, Field, Input, Notice, SectionHeading, Skeleton, Textarea, Toggle, UploadButton, cn, useToast } from '../../components/ui';
 import { useFetch } from '../../lib/hooks';
 import { useAuth } from '../../contexts/AuthContext';
 import { put } from '../../lib/api';
 
 const SECTION_LABELS: Record<string, string> = {
   hero: 'Hero (Slider Foto)', quicklinks: 'Menu Layanan Cepat', principal: 'Sambutan Kepala Sekolah', featured: 'Sorotan Berita',
-  news: 'Berita Terbaru', spmb_banner: 'Banner SPMB / PPDB', programs: 'Program Unggulan', extracurricular: 'Ekstrakurikuler',
+  news: 'Berita Terbaru', banner_images: 'Banner Gambar', spmb_card: 'Kartu SPMB / PPDB', programs: 'Program Unggulan', extracurricular: 'Ekstrakurikuler',
   achievements: 'Prestasi', facilities: 'Fasilitas', gallery: 'Galeri Foto', videos: 'Galeri Video', library: 'Perpustakaan',
   mading: 'Mading Digital', agenda: 'Agenda Terdekat', downloads: 'Download Center', posters: 'Poster Kampanye Sekolah',
   teachers: 'Guru & Tenaga Kependidikan', partners: 'Mitra & Kerja Sama', faq: 'Pertanyaan Umum (FAQ)', contact: 'Lokasi & Kontak',
-  profile: 'Profil Sekolah (opsional)', stats: 'Sekolah dalam Angka (opsional)',
+  reviews: 'Ulasan Warga Sekolah', profile: 'Profil Sekolah (opsional)', stats: 'Sekolah dalam Angka (opsional)',
 };
+const DEFAULT_SECTIONS: Section[] = [
+  'hero', 'quicklinks', 'principal', 'featured', 'news', 'banner_images', 'spmb_card', 'why_choose', 'programs', 'school_day', 'osis',
+  'extracurricular', 'achievements', 'facilities', 'gallery', 'videos', 'library', 'mading', 'agenda', 'downloads', 'posters',
+  'partners', 'faq', 'reviews', 'contact',
+].map((key) => ({ key, enabled: true, title: '', limit: key === 'reviews' ? 3 : 8 }));
 const ICONS = ['clipboard-list', 'calendar', 'library', 'megaphone', 'download', 'message-square-warning', 'file-text', 'database', 'book-open', 'users', 'image', 'link', 'info', 'phone', 'mail', 'search', 'graduation-cap', 'trophy'];
 
 type Section = { key: string; enabled: boolean; title: string; limit: number };
@@ -38,18 +44,30 @@ export default function HomeSettings() {
   const [links, setLinks] = useState<QuickLink[]>([]);
   const [banner, setBanner] = useState<Record<string, string>>({});
   const [cta, setCta] = useState<Record<string, string>>({});
+  const [hero, setHero] = useState<Record<string, string>>({});
   const [saving, setSaving] = useState<string | null>(null);
 
   useEffect(() => {
     if (!rows.length) return;
-    setSections(parse<Section[]>(byKey.home_sections?.value, []));
-    setLinks(parse<QuickLink[]>(byKey.quick_links?.value, []));
-    const b: Record<string, string> = {};
-    ['spmb_banner_enabled', 'spmb_banner_title', 'spmb_banner_subtitle', 'spmb_banner_year', 'spmb_banner_image', 'spmb_banner_cta_label', 'spmb_banner_cta_url'].forEach((k) => { b[k] = byKey[k]?.value ?? ''; });
-    setBanner(b);
-    const c: Record<string, string> = {};
-    ['cta_blok_aktif', 'cta_blok_judul', 'cta_blok_deskripsi', 'cta_blok_foto', 'cta_blok_label'].forEach((k) => { c[k] = byKey[k]?.value ?? ''; });
-    setCta(c);
+    const t = setTimeout(() => {
+      const parsedSections = parse<Section[]>(byKey.home_sections?.value, []);
+      const baseSections = parsedSections.length ? parsedSections : DEFAULT_SECTIONS;
+      const withReviews = baseSections.some((s) => s.key === 'reviews')
+        ? baseSections
+        : [...baseSections, { key: 'reviews', enabled: true, title: 'Ulasan Warga Sekolah', limit: 3 }];
+      setSections(withReviews);
+      setLinks(parse<QuickLink[]>(byKey.quick_links?.value, []));
+      const b: Record<string, string> = {};
+      ['spmb_banner_enabled', 'spmb_banner_title', 'spmb_banner_subtitle', 'spmb_banner_year', 'spmb_banner_image', 'spmb_banner_cta_label', 'spmb_banner_cta_url'].forEach((k) => { b[k] = byKey[k]?.value ?? ''; });
+      setBanner(b);
+      const c: Record<string, string> = {};
+      ['cta_blok_aktif', 'cta_blok_judul', 'cta_blok_deskripsi', 'cta_blok_foto', 'cta_blok_label'].forEach((k) => { c[k] = byKey[k]?.value ?? ''; });
+      setCta(c);
+      const h: Record<string, string> = {};
+      ['hero_bg_image', 'hero_bg_opacity', 'hero_ornamen_opacity'].forEach((k) => { h[k] = byKey[k]?.value ?? ''; });
+      setHero(h);
+    }, 0);
+    return () => clearTimeout(t);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [data]);
 
@@ -93,6 +111,102 @@ export default function HomeSettings() {
         <ErrorState message={error} onRetry={reload} />
       ) : (
         <>
+          {/* Latar hero: foto full-bleed + opasitas logo/foto + opasitas garis candi */}
+          <Card className="p-6">
+            <SectionHeading
+              eyebrow="Tampilan"
+              title="Latar Hero Beranda"
+              description="Ganti logo/watermark di belakang hero dengan foto, lalu atur seberapa terlihat. Opasitas 0 = tidak terlihat, 100 = penuh. Perubahan langsung tampil di beranda."
+            />
+            {!byKey.hero_bg_image && (
+              <Notice tone="warning" className="mb-4">
+                Pengaturan latar hero belum ada di database. Jalankan <code className="rounded bg-white px-1">supabase/migrasi_v6.sql</code> di SQL Editor, lalu muat ulang halaman ini.
+              </Notice>
+            )}
+            <div className="grid gap-5 lg:grid-cols-[1.1fr_0.9fr]">
+              <div className="space-y-4">
+                <Field label="Foto latar hero (opsional)" hint="Kosong = watermark logo sekolah. Unggah foto 16:9 untuk hasil terbaik.">
+                  <div className="flex gap-2">
+                    <Input value={hero.hero_bg_image || ''} onChange={(e) => setHero((h) => ({ ...h, hero_bg_image: e.target.value }))} placeholder="https://… atau unggah foto" />
+                    <UploadButton folder="hero" aspect={16 / 9} onUploaded={(url) => setHero((h) => ({ ...h, hero_bg_image: url }))} label="Unggah" />
+                  </div>
+                  {hero.hero_bg_image && (
+                    <div className="mt-2 flex items-center gap-2">
+                      <img src={hero.hero_bg_image} alt="Pratinjau latar hero" className="h-16 w-28 rounded-xl border border-line object-cover" />
+                      <Button variant="outline" size="sm" onClick={() => setHero((h) => ({ ...h, hero_bg_image: '' }))}>Hapus foto</Button>
+                    </div>
+                  )}
+                </Field>
+                <Field label={`Opasitas foto/logo: ${hero.hero_bg_opacity || 0}%`}>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={Number(hero.hero_bg_opacity || 0)}
+                    onChange={(e) => setHero((h) => ({ ...h, hero_bg_opacity: e.target.value }))}
+                    aria-label="Opasitas latar hero"
+                    className="w-full accent-[#1F6FB2]"
+                  />
+                  <div className="mt-1 flex justify-between text-[10.5px] text-muted"><span>0 (tidak terlihat)</span><span>100 (penuh)</span></div>
+                </Field>
+                <Field label={`Opasitas garis candi: ${hero.hero_ornamen_opacity || 0}%`}>
+                  <input
+                    type="range"
+                    min={0}
+                    max={100}
+                    step={1}
+                    value={Number(hero.hero_ornamen_opacity || 0)}
+                    onChange={(e) => setHero((h) => ({ ...h, hero_ornamen_opacity: e.target.value }))}
+                    aria-label="Opasitas garis candi"
+                    className="w-full accent-[#1F6FB2]"
+                  />
+                  <div className="mt-1 flex justify-between text-[10.5px] text-muted"><span>0 (tanpa garis)</span><span>100 (penuh)</span></div>
+                </Field>
+                <Button
+                  loading={saving === 'hero'}
+                  onClick={async () => {
+                    if (!byKey.hero_bg_image || !byKey.hero_bg_opacity || !byKey.hero_ornamen_opacity) {
+                      toast.error('Pengaturan latar hero belum ada di database. Jalankan supabase/migrasi_v6.sql terlebih dahulu.');
+                      return;
+                    }
+                    setSaving('hero');
+                    try {
+                      for (const k of ['hero_bg_image', 'hero_bg_opacity', 'hero_ornamen_opacity']) {
+                        const row = byKey[k];
+                        if (!row) continue;
+                        const v = hero[k] ?? '';
+                        if ((row.value ?? '') !== v) await put('/api/admin', { resource: 'site_settings', id: row.id, value: v });
+                      }
+                      toast.success('Latar hero disimpan.');
+                      reload();
+                    } catch (e: any) {
+                      toast.error(e?.message || 'Gagal menyimpan latar hero.');
+                    } finally {
+                      setSaving(null);
+                    }
+                  }}
+                >
+                  <Icon name="save" className="h-4 w-4" /> Simpan Latar Hero
+                </Button>
+              </div>
+              <div className="relative min-h-[250px] overflow-hidden rounded-3xl border border-line bg-navy">
+                {hero.hero_bg_image ? (
+                  <img src={hero.hero_bg_image} alt="" className="absolute inset-0 h-full w-full object-cover" style={{ opacity: Number(hero.hero_bg_opacity || 0) / 100 }} />
+                ) : (
+                  <img src="/logo-watermark.png" alt="" className="absolute inset-0 m-auto h-full w-full object-contain p-6" style={{ opacity: Number(hero.hero_bg_opacity || 0) / 100 }} />
+                )}
+                <div className="hero-pattern absolute inset-0" style={{ opacity: Number(hero.hero_ornamen_opacity || 0) / 100 }} />
+                <div className="absolute inset-0 bg-[linear-gradient(100deg,rgba(10,32,56,0.94)_0%,rgba(18,53,91,0.78)_46%,rgba(26,74,120,0.34)_100%)]" />
+                <div className="relative p-6">
+                  <p className="text-[10.5px] font-bold uppercase tracking-[0.2em] text-gold">Pratinjau</p>
+                  <p className="mt-2 font-display text-xl font-bold text-white">Selamat Datang di SMP Negeri 1 Amlapura</p>
+                  <p className="mt-1 text-[12px] text-white/70">Latar mengikuti opasitas yang Anda atur.</p>
+                </div>
+              </div>
+            </div>
+          </Card>
+
           {/* SPMB banner */}
           <Card className="p-6">
             <SectionHeading eyebrow="Banner" title="Banner Penerimaan Murid Baru" description="Tampil di tengah beranda. Nonaktifkan untuk menyembunyikan tanpa menghapus." />

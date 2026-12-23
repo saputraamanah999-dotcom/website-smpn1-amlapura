@@ -5,7 +5,7 @@ import {
   ShieldCheck, Search, Menu, X, ChevronDown, ChevronRight, ChevronLeft, ArrowRight, ArrowUpRight, ArrowLeft, Bell, LogOut, LayoutDashboard,
   Settings, Circle, Clock, MapPin, Phone, Mail, Send, CheckCircle2, AlertTriangle, AlertCircle, Lock, Eye, EyeOff, Plus, Pencil, Trash2,
   RefreshCw, Filter, ExternalLink, Copy, Share2, Star, Heart, User, UserPlus, UserCheck, BarChart3, Database, FolderOpen, ImagePlus,
-  ListChecks, Layers, Palette, KeyRound, Activity, PanelLeft, MoreVertical, Save, Check, Loader2, PlayCircle, Quote, Hash, Tag, Inbox, FilePlus2, CalendarDays, SquarePen, MonitorSmartphone, Wifi, CircleHelp, Moon, Sun, Pause, Contrast, CircleDot, HandCoins, PackageOpen, CircleUserRound,
+  ListChecks, Layers, Palette, KeyRound, Activity, PanelLeft, MoreVertical, Save, Check, Loader2, PlayCircle, Quote, Hash, Tag, Inbox, FilePlus2, CalendarDays, SquarePen, MonitorSmartphone, Wifi, CircleHelp, Moon, Sun, Pause, Contrast, CircleDot, HandCoins, PackageOpen, CircleUserRound, Instagram, Facebook, Youtube, Twitter, Music2, BadgeCheck,
 } from 'lucide-react';
 
 const MAP: Record<string, any> = {

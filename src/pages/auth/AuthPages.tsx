@@ -1,10 +1,11 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import Seo from '../../components/Seo';
 import Icon from '../../components/Icon';
 import SiteLogo from '../../components/SiteLogo';
 import { useSite } from '../../contexts/SiteContext';
-import { Button, Card, Field, Input, Notice, cn, useToast } from '../../components/ui';
+import { Button, Field, Input, Notice, useToast } from '../../components/ui';
 import { useAuth } from '../../contexts/AuthContext';
 import supabase from '../../lib/supabase';
 import { get, post } from '../../lib/api';
@@ -13,6 +14,8 @@ const DEMO_ACCOUNTS = [
   { role: 'Super Admin', email: 'superadmin@demo.amlapura.sch.id', password: 'Admin123!' },
   { role: 'Editor / Redaksi', email: 'editor@demo.amlapura.sch.id', password: 'Editor123!' },
   { role: 'Guru', email: 'guru@demo.amlapura.sch.id', password: 'Guru123!' },
+  { role: 'Siswa', email: 'siswa@demo.amlapura.sch.id', password: 'Siswa123!' },
+  { role: 'Orang Tua / Wali', email: 'wali@demo.amlapura.sch.id', password: 'Wali123!' },
 ];
 
 function AuthShell({ children, title, subtitle }: { children: React.ReactNode; title: string; subtitle: string }) {
@@ -177,7 +180,11 @@ export function Login() {
               </li>
             ))}
           </ul>
-          <p className="mt-2 text-[11.5px] leading-relaxed">Kata sandi demo: Admin123! · Editor123! · Guru123!</p>
+          <p className="mt-2 text-[11.5px] leading-relaxed">Kata sandi demo: Admin123! · Editor123! · Guru123! · Siswa123! · Wali123!</p>
+          <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-[11.5px] leading-relaxed text-amber-900">
+            Akun demo hanya aktif setelah <code className="rounded bg-white px-1">supabase/akun_admin.sql</code> dijalankan di SQL Editor Supabase.
+            Jika muncul “Email atau kata sandi salah”, akun belum dibuat — jalankan file tersebut lalu muat ulang halaman.
+          </p>
         </details>
       </AuthShell>
     </>

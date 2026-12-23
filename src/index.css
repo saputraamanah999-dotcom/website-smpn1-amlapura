@@ -92,6 +92,14 @@
   background-size: contain;
   opacity: 0.9;
 }
+/* Varian full-bleed untuk hero dan blok ajakan: garis candi menutupi seluruh
+   bagian (bukan hanya sisi kanan), opasitasnya diatur admin. */
+.hero-pattern {
+  background-image: url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 400 400' fill='none' stroke='%23C8A95B' stroke-opacity='0.20' stroke-width='1.1'%3E%3Cpath d='M40 400V150l28-28 28 28v250M304 400V150l28-28 28 28v250'/%3E%3Cpath d='M68 150l-20-24 20-24 20 24-20 24zM332 150l-20-24 20-24 20 24-20 24z'/%3E%3Cpath d='M110 400V190h180v210M130 190v-22h140v22'/%3E%3Cpath d='M200 54l9 20 20 9-20 9-9 20-9-20-20-9 20-9 9-20z'/%3E%3Ccircle cx='200' cy='146' r='14'/%3E%3Cpath d='M0 400h400'/%3E%3C/svg%3E");
+  background-repeat: repeat;
+  background-position: center top;
+  background-size: 420px 420px;
+}
 
 /* Optional anti-copy deterrent (public pages only, toggled in Pengaturan) */
 .content-protected, .content-protected * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -259,3 +267,177 @@ button:active:not(:disabled) { transform: scale(.96); }
 .wa-float { animation: waPulse 6s ease-in-out 2s infinite; }
 @keyframes waPulse { 0%, 88%, 100% { box-shadow: 0 10px 28px -14px rgba(18, 53, 91, 0.45); } 92% { box-shadow: 0 0 0 12px rgba(37, 211, 102, 0.18); } }
 @media (prefers-reduced-motion: reduce) { .wa-float { animation: none; } }
+
+/* ---------------------------------------------------------------------------
+   Layar pemuatan awal (BootScreen). Tampil minimal 1,1 detik lalu memudar
+   halus — menggantikan spinner index.html yang langsung hilang saat React mount.
+--------------------------------------------------------------------------- */
+.boot-screen {
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.35rem;
+  overflow: hidden;
+  background:
+    radial-gradient(900px 520px at 82% -10%, rgba(232, 185, 35, 0.18), transparent 60%),
+    radial-gradient(760px 460px at 12% 110%, rgba(59, 167, 224, 0.18), transparent 62%),
+    linear-gradient(145deg, #0A2038 0%, #12355B 52%, #173E66 100%);
+  color: #fff;
+  transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.65s;
+}
+.boot-screen--fade { opacity: 0; visibility: hidden; pointer-events: none; }
+.boot-glow {
+  position: absolute;
+  width: 420px;
+  height: 420px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(232, 185, 35, 0.22), transparent 65%);
+  filter: blur(24px);
+  animation: bootPulse 2.6s ease-in-out infinite;
+}
+.boot-mark { position: relative; display: grid; place-items: center; width: 96px; height: 96px; margin-bottom: 0.5rem; }
+.boot-ring {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.14);
+  border-top-color: var(--color-gold);
+  border-right-color: var(--color-sky);
+  animation: putar 1s linear infinite;
+}
+.boot-logo {
+  width: 66px;
+  height: 66px;
+  padding: 4px;
+  border-radius: 18px;
+  object-fit: contain;
+  background: #fff;
+  box-shadow: 0 16px 34px -18px rgba(0, 0, 0, 0.55);
+  animation: bootFloat 2.8s ease-in-out infinite;
+}
+.boot-name {
+  position: relative;
+  margin-top: 0.65rem;
+  font-family: var(--font-display);
+  font-size: clamp(1.15rem, 2.2vw, 1.5rem);
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  text-align: center;
+  text-wrap: balance;
+}
+.boot-tagline {
+  margin-top: 0.15rem;
+  font-size: 0.66rem;
+  font-weight: 700;
+  letter-spacing: 0.22em;
+  text-transform: uppercase;
+  color: var(--color-gold);
+}
+.boot-bar { width: 184px; height: 3px; margin-top: 1.35rem; border-radius: 999px; background: rgba(255, 255, 255, 0.13); overflow: hidden; }
+.boot-bar span { display: block; width: 42%; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--color-sky), var(--color-gold)); animation: bootBar 1.25s cubic-bezier(0.45, 0, 0.55, 1) infinite; }
+.boot-hint { margin-top: 0.55rem; font-size: 0.72rem; color: rgba(255, 255, 255, 0.55); }
+@keyframes bootBar { 0% { transform: translateX(-130%); } 100% { transform: translateX(330%); } }
+@keyframes putar { to { transform: rotate(360deg); } }
+@keyframes bootFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
+@keyframes bootPulse { 0%, 100% { transform: scale(1); opacity: 0.75; } 50% { transform: scale(1.12); opacity: 1; } }
+@media (prefers-reduced-motion: reduce) {
+  .boot-ring, .boot-logo, .boot-glow, .boot-bar span { animation: none; }
+  .boot-bar span { width: 100%; }
+  .boot-screen { transition: none; }
+}
+
+/* ---------------------------------------------------------------------------
+   Rating faces — 5 wajah animasi (🤩😃😎😐🥹) untuk ulasan.
+   Semua animasi hanya transform/opacity agar halus di ponsel.
+--------------------------------------------------------------------------- */
+.rating-picker {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 0.35rem;
+  width: 100%;
+}
+.rating-face-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.35rem;
+  min-width: 0;
+  padding: 0.4rem 0.15rem 0.45rem;
+  border: 1.5px solid transparent;
+  border-radius: 1.1rem;
+  background: transparent;
+  cursor: pointer;
+  transition: background-color 0.25s ease, border-color 0.25s ease, transform 0.25s ease;
+}
+.rating-face-btn:hover { background: rgba(232, 246, 253, 0.8); border-color: rgba(31, 111, 178, 0.25); transform: translateY(-2px); }
+.rating-face-btn:focus-visible { outline: 3px solid var(--color-gold); outline-offset: 2px; }
+.rating-face-btn.is-selected {
+  background: linear-gradient(180deg, rgba(232, 246, 253, 0.95), rgba(255, 255, 255, 0.9));
+  border-color: var(--color-gold);
+  box-shadow: 0 10px 24px -18px rgba(18, 53, 91, 0.55);
+  animation: ratingPop 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.rating-face-wrap { position: relative; display: grid; place-items: center; width: 100%; transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
+.rating-face-btn:hover .rating-face-wrap { transform: perspective(320px) rotateY(-9deg) rotateX(5deg) scale(1.06); }
+.rating-face-btn.is-selected .rating-face-wrap { transform: perspective(320px) rotateY(0deg) rotateX(0deg) scale(1.03); }
+.rating-face {
+  width: 100%;
+  max-width: 56px;
+  height: auto;
+  overflow: visible;
+  filter: drop-shadow(0 7px 10px rgba(120, 70, 0, 0.16));
+  animation: faceFloat 3.4s ease-in-out infinite;
+}
+.rating-face-btn.is-selected .rating-face { animation: faceFloat 3.4s ease-in-out infinite, faceGlow 2.4s ease-in-out infinite; }
+.rating-face-glow {
+  position: absolute;
+  inset: 8% 12%;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(232, 185, 35, 0.45), transparent 68%);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.3s ease;
+}
+.rating-face-btn.is-selected .rating-face-glow { opacity: 1; }
+.rating-face-label {
+  font-size: 10.5px;
+  font-weight: 700;
+  line-height: 1.1;
+  text-align: center;
+  color: var(--color-muted);
+  transition: color 0.2s ease;
+}
+.rating-face-btn.is-selected .rating-face-label { color: var(--color-navy); }
+.rating-face-btn:nth-child(1) .rating-face { animation-delay: -0.2s; }
+.rating-face-btn:nth-child(2) .rating-face { animation-delay: -0.9s; }
+.rating-face-btn:nth-child(3) .rating-face { animation-delay: -1.7s; }
+.rating-face-btn:nth-child(4) .rating-face { animation-delay: -0.5s; }
+.rating-face-btn:nth-child(5) .rating-face { animation-delay: -1.3s; }
+
+.face-eye { transform-origin: center; animation: faceBlink 5.2s infinite; }
+.rating-face--1 .face-eye { animation: faceBlink 3.6s infinite; }
+.face-tear { animation: faceTear 1.9s ease-in infinite; transform-origin: center; }
+.face-tear--right { animation-delay: 0.5s; }
+.face-sparkle { animation: faceSparkle 1.9s ease-in-out infinite; }
+.face-shine { animation: faceShine 2.6s ease-in-out infinite; }
+.face-glasses { transform-origin: 32px 28px; animation: faceWobble 4.2s ease-in-out infinite; }
+.rating-emoji { font-size: 1.5rem; line-height: 1; }
+.verified-badge { display: inline-flex; align-items: center; justify-content: center; flex: none; vertical-align: -0.15em; }
+
+@keyframes faceFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-3px); } }
+@keyframes faceBlink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.12); } }
+@keyframes faceTear { 0% { transform: translateY(0); opacity: 0; } 18% { opacity: 0.95; } 70% { opacity: 0.8; } 100% { transform: translateY(11px); opacity: 0; } }
+@keyframes faceSparkle { 0%, 100% { transform: scale(0.75) rotate(0deg); opacity: 0.55; } 50% { transform: scale(1.12) rotate(18deg); opacity: 1; } }
+@keyframes faceShine { 0%, 100% { transform: translateX(-8px); opacity: 0.15; } 45% { opacity: 0.75; } 60% { transform: translateX(10px); opacity: 0; } }
+@keyframes faceWobble { 0%, 100% { transform: rotate(0deg); } 50% { transform: rotate(-2.5deg); } }
+@keyframes faceGlow { 0%, 100% { filter: drop-shadow(0 7px 10px rgba(120, 70, 0, 0.16)); } 50% { filter: drop-shadow(0 9px 16px rgba(232, 185, 35, 0.5)); } }
+@keyframes ratingPop { 0% { transform: scale(0.94); } 55% { transform: scale(1.05); } 100% { transform: scale(1); } }
+
+@media (prefers-reduced-motion: reduce) {
+  .rating-face, .rating-face-btn, .face-eye, .face-tear, .face-sparkle, .face-shine, .face-glasses, .rating-face-btn.is-selected { animation: none !important; }
+  .face-tear { opacity: 0.9; transform: none; }
+}
