@@ -75,7 +75,7 @@ export function LibraryPage() {
               { label: 'Eksemplar', value: stats?.copies },
               { label: 'Tersedia', value: stats?.available },
               { label: 'Dipinjam', value: stats?.active_loans },
-              { label: 'Anggota (siswa aktif)', value: stats?.members },
+              { label: 'Anggota siswa', value: stats?.members },
             ].map((x) => (
               <div key={x.label} className="rounded-2xl border border-white/15 bg-white/10 px-4 py-3 backdrop-blur-sm">
                 <dd className="font-display text-2xl font-bold leading-none text-white">{typeof x.value === 'number' ? <CountUp value={x.value} /> : '—'}</dd>

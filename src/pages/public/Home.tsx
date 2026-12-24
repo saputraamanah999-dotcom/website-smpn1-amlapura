@@ -382,7 +382,7 @@ export default function Home() {
                     <span className="flex h-11 w-11 items-center justify-center rounded-full bg-white text-academic shadow-sm transition-colors group-hover:bg-navy group-hover:text-gold">
                       <Icon name={q.icon || 'layers'} className="h-5 w-5" />
                     </span>
-                    <span className="mt-2 block text-[13.5px] font-semibold leading-tight text-navy">{q.label}</span>
+                    <span className="mt-2 block max-w-full truncate text-[11px] font-semibold leading-tight text-navy sm:whitespace-normal sm:text-[13.5px]">{q.label}</span>
                   </>
                 );
                 const cls = 'group flex min-w-0 flex-col items-center rounded-2xl px-1 py-2 text-center transition-colors hover:bg-white/70';

@@ -69,7 +69,7 @@ export default function BootScreen() {
   if (phase === 'done') return null;
 
   const name = (settings.school_name || '').trim() || 'SMP Negeri 1 Amlapura';
-  const logo = (settings.logo_url || '').trim() || '/logo-sekolah.svg';
+  const logo = (settings.logo_url || '').trim() || '/logo-sekolah.png';
 
   return (
     <div

@@ -119,8 +119,32 @@ export default function AnnouncementCenter({ items }: { items: BannerItem[] }) {
   const tickers = ofType('ticker');
   const alerts = ofType('alert');
   const cards = ofType('card');
+  const floating = ofType('floating_banner')[0];
+  const floatingVersion = floating ? versionOf(floating) : '';
   const popup = ofType('popup')[0];
   const popupVersion = popup ? versionOf(popup) : '';
+
+  // Floating photo banner: frekuensi-aware, satu dalam satu waktu, jeda singkat
+  // setelah halaman terbuka agar tidak menutupi konten saat load pertama.
+  const [floatingOpen, setFloatingOpen] = useState(false);
+  useEffect(() => {
+    if (!floating) {
+      setFloatingOpen(false);
+      return;
+    }
+    if (hasSeen(floatingVersion, floating.frequency)) {
+      setFloatingOpen(false);
+      return;
+    }
+    const t = setTimeout(() => {
+      setFloatingOpen(true);
+      markSeen(floatingVersion, floating.frequency);
+      track('banner_view', { meta: { id: floating.id, title: floating.title, type: 'floating_banner' } });
+    }, 700);
+    return () => clearTimeout(t);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [floatingVersion, location.pathname, tick]);
+
 
   // Popup: frequency-aware, one at a time, re-evaluated on route change and when the admin edits the banner.
   useEffect(() => {
@@ -172,10 +196,16 @@ export default function AnnouncementCenter({ items }: { items: BannerItem[] }) {
     }
     setDismissed(next);
     setPopupOpen(false);
+    setFloatingOpen(false);
   }, []);
 
   const closePopup = () => {
     setPopupOpen(false);
+    setTick((t) => t + 1);
+  };
+
+  const closeFloating = () => {
+    setFloatingOpen(false);
     setTick((t) => t + 1);
   };
 
@@ -275,6 +305,53 @@ export default function AnnouncementCenter({ items }: { items: BannerItem[] }) {
                 </CtaLink>
               )}
             </div>
+          </div>
+        </div>
+      )}
+
+      {/* Floating photo banner — foto dominan, teks opsional; tampil di semua
+          perangkat. Di ponsel duduk DI ATAS navigasi bawah agar tidak menutupinya. */}
+      {floating && floatingOpen && (
+        <div className="pointer-events-none fixed inset-x-4 bottom-[86px] z-[70] sm:inset-x-auto sm:bottom-6 sm:right-6 sm:w-[360px]">
+          <div className="rise pointer-events-auto w-full overflow-hidden rounded-3xl border border-white/70 bg-white shadow-[var(--shadow-glass)]">
+            {floating.image_url ? (
+              <div className="relative">
+                <img src={floating.image_url} alt={floating.alt_text || floating.title} className="h-52 w-full object-cover sm:h-56" draggable={false} />
+                <div className="absolute inset-0 bg-gradient-to-t from-navy-deep/85 via-navy-deep/15 to-transparent" aria-hidden="true" />
+                <button type="button" onClick={closeFloating} aria-label="Tutup banner pengumuman" className="absolute right-2.5 top-2.5 flex h-10 w-10 items-center justify-center rounded-full bg-white/90 text-navy shadow-lg transition-colors hover:bg-white">
+                  <Icon name="x" className="h-4.5 w-4.5" />
+                </button>
+                {floating.title && (
+                  <div className="absolute inset-x-0 bottom-0 flex items-end gap-2 p-4">
+                    <span className="mb-0.5 inline-flex shrink-0 items-center gap-1.5 rounded-full border border-white/20 bg-white/15 px-2.5 py-1 text-[10px] font-bold uppercase tracking-wider text-white backdrop-blur">
+                      <Icon name="megaphone" className="h-3 w-3" /> Info
+                    </span>
+                    <p className="min-w-0 flex-1 text-right text-[13.5px] font-bold leading-snug text-white drop-shadow">{floating.title}</p>
+                  </div>
+                )}
+              </div>
+            ) : (
+              <div className={cn('relative flex items-center gap-3 bg-gradient-to-r px-4 py-3', (BANNER_PALETTE[floating.color || 'navy'] || BANNER_PALETTE.navy).popup)}>
+                <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-white/15"><Icon name="megaphone" className="h-4.5 w-4.5" /></span>
+                <p className="min-w-0 flex-1 text-[13px] font-bold">{floating.title}</p>
+                <button type="button" onClick={closeFloating} aria-label="Tutup banner pengumuman" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-white/15 transition-colors hover:bg-white/25">
+                  <Icon name="x" className="h-4 w-4" />
+                </button>
+              </div>
+            )}
+            {(floating.body || (floating.cta_url && floating.cta_label)) && (
+              <div className="space-y-2.5 px-4 py-3">
+                {floating.body && <p className="prose-sm max-h-24 overflow-y-auto text-slate-600">{String(floating.body).replace(/<[^>]*>/g, ' ').slice(0, 220)}</p>}
+                {floating.cta_url && floating.cta_label && (
+                  <CtaLink item={floating} onNavigate={closeFloating} className="inline-flex min-h-11 w-full items-center justify-center gap-1.5 rounded-xl bg-navy px-4 text-[13.5px] font-semibold text-white transition-colors hover:bg-royal">
+                    {floating.cta_label} <Icon name="arrow-right" className="h-4 w-4" />
+                  </CtaLink>
+                )}
+                <button type="button" onClick={() => dismissForever(floating)} className="w-full text-center text-[11px] font-semibold text-slate-400 underline-offset-2 transition-colors hover:text-navy hover:underline">
+                  Jangan tampilkan lagi
+                </button>
+              </div>
+            )}
           </div>
         </div>
       )}
