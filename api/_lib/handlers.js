@@ -4,7 +4,8 @@
 import { createHmac } from 'node:crypto';
 import supabase from './db-client.js';
 import { getAuth, can, ALL_ROLES } from './auth.js';
-import { setCors, clean, randomCode, writeAudit, fail, rateLimit, getIp } from './http.js';
+import { setCors, clean, randomCode, writeAudit, fail, rateLimit, getIp, parseUA } from './http.js';
+import { guard, markFailure } from './guard.js';
 import { computeReviewStats } from './review-stats.js';
 
 /* ================= me ================= */
@@ -367,3 +368,399 @@ export const sitemap = async function handler(req, res) {
     return res.status(500).send('<error>sitemap unavailable</error>');
   }
 }
+
+/* ================= stats (pindahan dari api/stats.js) ================= */
+import { summarizeDaily } from './stats-helper.js';
+
+export const stats = async function handler(req, res) {
+  setCors(res);
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  if (req.method !== 'GET') return fail(res, 405, 'Metode tidak diizinkan.');
+  try {
+    // Batas hari: WITA (Asia/Makassar, UTC+8) mengikuti bucket harian analytics.
+    const today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    const since = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+    const [todayRes, totalRes, onlineRes] = await Promise.all([
+      supabase.from('analytics_daily').select('page_views,unique_visitors').eq('date', today),
+      supabase.from('analytics_daily').select('page_views,unique_visitors'),
+      supabase.from('analytics_events').select('session_id,created_at').gte('created_at', since).in('event_type', ['page_view', 'session_start']).limit(500),
+    ]);
+    const firstErr = todayRes.error || totalRes.error || onlineRes.error;
+    if (firstErr) throw firstErr;
+    const sessions = new Set();
+    for (const e of onlineRes.data || []) {
+      if (e.session_id) sessions.add(e.session_id);
+    }
+    return res.status(200).json({
+      today: summarizeDaily(todayRes.data || []),
+      total: summarizeDaily(totalRes.data || []),
+      online: sessions.size,
+    });
+  } catch (err) {
+    console.error('stats API error:', err);
+    return res.status(500).json({ error: 'Statistik sementara tidak tersedia.' });
+  }
+};
+
+/* ================= osis (pindahan dari api/osis.js) ================= */
+export const osis = async function handler(req, res) {
+  setCors(res);
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  if (req.method !== 'POST') return fail(res, 405, 'Metode tidak diizinkan.');
+  try {
+    const ctx = await getAuth(req);
+    if (!ctx) return fail(res, 401, 'Silakan masuk terlebih dahulu.');
+    if (!can(ctx, 'profile.manage')) return fail(res, 403, 'Hanya pengelola profil sekolah yang dapat menetapkan Ketua OSIS.');
+    const action = req.body?.action;
+
+    if (action === 'elect') {
+      const id = parseInt(req.body?.candidate_id, 10);
+      if (!Number.isFinite(id)) return fail(res, 400, 'Calon tidak valid.');
+      const { data: cand } = await supabase.from('osis_candidates').select('*').eq('id', id).maybeSingle();
+      if (!cand) return fail(res, 404, 'Calon tidak ditemukan.');
+      const period = clean(req.body?.period || '', 40) || null;
+      const { data: existing } = await supabase.from('osis_officials').select('id').ilike('position', 'Ketua OSIS').limit(1);
+      const payload = { position: 'Ketua OSIS', name: cand.name, class_name: cand.class_name, photo_url: cand.photo_url, period, sort_order: 0, is_published: true };
+      let saved;
+      if (existing?.length) {
+        const { data, error } = await supabase.from('osis_officials').update(payload).eq('id', existing[0].id).select('*').single();
+        if (error) throw error;
+        saved = data;
+      } else {
+        const { data, error } = await supabase.from('osis_officials').insert(payload).select('*').single();
+        if (error) throw error;
+        saved = data;
+      }
+      await writeAudit(supabase, ctx, 'osis.elect', 'osis_candidates', id, { name: cand.name, official_id: saved.id });
+      return res.status(200).json({ ok: true, chair: saved });
+    }
+
+    if (action === 'unelect') {
+      const { data: existing } = await supabase.from('osis_officials').select('id').ilike('position', 'Ketua OSIS').limit(1);
+      if (existing?.length) {
+        await supabase.from('osis_officials').update({ is_published: false }).eq('id', existing[0].id);
+      }
+      await writeAudit(supabase, ctx, 'osis.unelect', 'osis_officials', existing?.[0]?.id || null, {});
+      return res.status(200).json({ ok: true });
+    }
+
+    return fail(res, 400, 'Aksi tidak dikenal.');
+  } catch (err) {
+    console.error('osis API error:', err);
+    return res.status(500).json({ error: err.message || 'Terjadi kesalahan pada server.' });
+  }
+};
+
+/* ================= analytics (pindahan dari api/analytics.js) ================= */
+const EVENT_TYPES = ['page_view', 'session_start', 'outbound_click', 'file_download', 'search', 'form_submit', 'news_view', 'announcement_view', 'portal_view', 'cta_click', 'banner_view', 'banner_click'];
+
+function top(map, n = 8) {
+  return Object.entries(map).sort((a, b) => b[1] - a[1]).slice(0, n).map(([label, value]) => ({ label, value }));
+}
+
+function aggregate(events) {
+  const out = {
+    page_views: 0, sessions: 0, events: 0, visitors: new Set(), sessionDates: {},
+    paths: {}, referrers: {}, devices: {}, browsers: {}, os: {}, screens: {}, utm: {}, searches: {}, cta: {}, banners: {},
+  };
+  for (const e of events) {
+    if (e.is_internal) continue;
+    out.events++;
+    const sid = e.session_id || null;
+    const day = (e.created_at || '').slice(0, 10);
+    if (e.event_type === 'page_view') {
+      out.page_views++;
+      if (sid) out.visitors.add(sid);
+      out.paths[e.path || '/'] = (out.paths[e.path || '/'] || 0) + 1;
+      if (sid) (out.sessionDates[sid] || (out.sessionDates[sid] = new Set())).add(day);
+    }
+    if (e.event_type === 'session_start') out.sessions++;
+    if (e.referrer) {
+      try {
+        const host = new URL(e.referrer).hostname.replace(/^www\./, '');
+        if (host && !host.includes('localhost')) out.referrers[host] = (out.referrers[host] || 0) + 1;
+      } catch { /* ignore malformed referrer */ }
+    }
+    if (e.device) out.devices[e.device] = (out.devices[e.device] || 0) + 1;
+    if (e.browser) out.browsers[e.browser] = (out.browsers[e.browser] || 0) + 1;
+    if (e.os) out.os[e.os] = (out.os[e.os] || 0) + 1;
+    if (e.screen_class) out.screens[e.screen_class] = (out.screens[e.screen_class] || 0) + 1;
+    if (e.utm_source) out.utm[e.utm_source] = (out.utm[e.utm_source] || 0) + 1;
+    if (e.event_type === 'search' && e.search_term) out.searches[e.search_term] = (out.searches[e.search_term] || 0) + 1;
+    if (e.event_type === 'cta_click') {
+      let label = 'CTA';
+      try { label = (typeof e.meta === 'string' ? JSON.parse(e.meta) : e.meta)?.label || 'CTA'; } catch { /* ignore */ }
+      out.cta[label] = (out.cta[label] || 0) + 1;
+    }
+    if (e.event_type === 'banner_view' || e.event_type === 'banner_click') {
+      let label = 'Banner';
+      try { label = (typeof e.meta === 'string' ? JSON.parse(e.meta) : e.meta)?.title || 'Banner'; } catch { /* ignore */ }
+      const key = `${e.event_type === 'banner_click' ? 'Klik' : 'Tayang'}: ${label}`;
+      out.banners[key] = (out.banners[key] || 0) + 1;
+    }
+  }
+  const returning = Object.values(out.sessionDates).filter((s) => s.size > 1).length;
+  return {
+    page_views: out.page_views,
+    sessions: out.sessions,
+    events: out.events,
+    unique_visitors: out.visitors.size,
+    returning_visitors: returning,
+    top_pages: top(out.paths, 10),
+    referrers: top(out.referrers, 8),
+    devices: top(out.devices, 6),
+    browsers: top(out.browsers, 6),
+    os: top(out.os, 6),
+    screens: top(out.screens, 6),
+    utm_sources: top(out.utm, 8),
+    searches: top(out.searches, 10),
+    cta_clicks: top(out.cta, 8),
+    banner_interactions: top(out.banners, 8),
+  };
+}
+
+export const analytics = async function handler(req, res) {
+  setCors(res);
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  try {
+    if (req.method === 'POST') {
+      const ip = getIp(req);
+      if (!rateLimit(`analytics:${ip}`, 180, 60000)) return fail(res, 429, 'Terlalu banyak event.');
+      const body = req.body || {};
+      const eventType = EVENT_TYPES.includes(body.event_type) ? body.event_type : null;
+      if (!eventType) return fail(res, 400, 'event_type tidak valid.');
+      const ua = req.headers['user-agent'] || '';
+      const { device, browser, os } = parseUA(ua);
+      let isInternal = false;
+      if (req.headers.authorization) {
+        const ctx = await getAuth(req);
+        if (ctx?.isStaff) isInternal = true;
+      }
+      const row = {
+        event_type: eventType,
+        path: clean(body.path, 240) || '/',
+        referrer: clean(body.referrer, 300),
+        session_id: clean(body.session_id, 64),
+        device,
+        browser,
+        os,
+        screen_class: clean(body.screen_class, 20),
+        utm_source: clean(body.utm_source, 80),
+        utm_medium: clean(body.utm_medium, 80),
+        utm_campaign: clean(body.utm_campaign, 80),
+        search_term: clean(body.search_term, 100),
+        meta: body.meta && typeof body.meta === 'object' ? body.meta : null,
+        is_internal: isInternal,
+      };
+      const { error } = await supabase.from('analytics_events').insert(row);
+      if (error) throw error;
+
+      if (!isInternal && (eventType === 'page_view' || eventType === 'session_start')) {
+        // Agregat harian (zona WITA) dengan self-healing duplikat baris per tanggal.
+        const date = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+        const pv = eventType === 'page_view' ? 1 : 0;
+        const ss = eventType === 'session_start' ? 1 : 0;
+        const { data: rows } = await supabase.from('analytics_daily').select('*').eq('date', date).order('id', { ascending: true });
+        if (rows && rows.length) {
+          const base = rows[0];
+          const totals = rows.reduce((acc, r) => ({ pv: acc.pv + (r.page_views || 0), ss: acc.ss + (r.sessions || 0), uv: acc.uv + (r.unique_visitors || 0) }), { pv: 0, ss: 0, uv: 0 });
+          await supabase.from('analytics_daily').update({
+            page_views: totals.pv + pv,
+            sessions: totals.ss + ss,
+            unique_visitors: totals.uv + ss,
+            updated_at: new Date().toISOString(),
+          }).eq('id', base.id);
+          if (rows.length > 1) {
+            await supabase.from('analytics_daily').delete().in('id', rows.slice(1).map((r) => r.id));
+          }
+        } else {
+          await supabase.from('analytics_daily').insert({ date, page_views: pv, sessions: ss, unique_visitors: ss, updated_at: new Date().toISOString() });
+        }
+      }
+      return res.status(200).json({ ok: true });
+    }
+
+    if (req.method === 'GET') {
+      const ctx = await getAuth(req);
+      if (!ctx) return fail(res, 401, 'Silakan masuk terlebih dahulu.');
+      if (!can(ctx, 'analytics.view')) return fail(res, 403, 'Akses ditolak.');
+      const range = Math.min(365, Math.max(1, parseInt(req.query.range || '30', 10) || 30));
+      const now = new Date();
+      const since = new Date(now.getTime() - range * 86400000);
+      const prevSince = new Date(since.getTime() - range * 86400000);
+      const cols = 'event_type,path,referrer,session_id,device,browser,os,screen_class,utm_source,utm_medium,utm_campaign,search_term,meta,is_internal,created_at';
+      const [curRes, prevRes, dailyRes, newsRes] = await Promise.all([
+        supabase.from('analytics_events').select(cols).gte('created_at', since.toISOString()).order('created_at', { ascending: false }).limit(20000),
+        supabase.from('analytics_events').select(cols).gte('created_at', prevSince.toISOString()).lt('created_at', since.toISOString()).limit(20000),
+        supabase.from('analytics_daily').select('*').gte('date', since.toISOString().slice(0, 10)).order('date', { ascending: true }),
+        supabase.from('news').select('id,title,slug,views').eq('status', 'published').order('views', { ascending: false }).limit(5),
+      ]);
+      if (curRes.error) throw curRes.error;
+      const dailyMap = new Map();
+      for (const r of dailyRes.data || []) {
+        const cur = dailyMap.get(r.date) || { date: r.date, page_views: 0, unique_visitors: 0, sessions: 0 };
+        cur.page_views += r.page_views || 0;
+        cur.unique_visitors += r.unique_visitors || 0;
+        cur.sessions += r.sessions || 0;
+        dailyMap.set(r.date, cur);
+      }
+      const daily = [...dailyMap.values()].sort((a, b) => String(a.date).localeCompare(String(b.date)));
+      return res.status(200).json({
+        range,
+        current: aggregate(curRes.data || []),
+        previous: aggregate(prevRes.data || []),
+        daily,
+        top_news: newsRes.data || [],
+        generated_at: now.toISOString(),
+      });
+    }
+
+    return fail(res, 405, 'Metode tidak diizinkan.');
+  } catch (err) {
+    console.error('analytics API error:', err);
+    return res.status(500).json({ error: err.message || 'Terjadi kesalahan pada server.' });
+  }
+};
+
+/* ================= login (proxy dengan kunci salah 5x) =================
+ * Login melewati API, bukan langsung ke Supabase, supaya:
+ *  - 5 kali sandi salah = akun terkunci sampai besok (tabel login_locks),
+ *  - admin dapat mereset kunci dari panel Pengguna,
+ *  - percobaan per-IP dibatasi.
+ */
+const MAX_FAILED = 5;
+
+function nextMidnightWita() {
+  const now = new Date(Date.now() + 8 * 3600 * 1000);
+  const d = new Date(now.toISOString().slice(0, 10) + 'T00:00:00Z');
+  return new Date(d.getTime() + 24 * 3600 * 1000 - 8 * 3600 * 1000).toISOString();
+}
+
+async function getLock(email) {
+  const { data } = await supabase.from('login_locks').select('*').eq('email', email).maybeSingle();
+  return data || null;
+}
+
+async function recordFailure(email, ip) {
+  const lock = await getLock(email);
+  const failed = (lock?.failed_count || 0) + 1;
+  const lockedUntil = failed >= MAX_FAILED ? nextMidnightWita() : null;
+  await supabase.from('login_locks').upsert({
+    email,
+    failed_count: failed,
+    locked_until: lockedUntil,
+    last_ip: ip.slice(0, 60),
+    last_attempt: new Date().toISOString(),
+  }, { onConflict: 'email' });
+  return { failed, lockedUntil };
+}
+
+export const login = async function handler(req, res) {
+  setCors(res);
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  if (req.method !== 'POST') return fail(res, 405, 'Metode tidak diizinkan.');
+  const ip = getIp(req);
+  try {
+    const b = req.body || {};
+
+    // Reset kunci oleh admin (fitur panel Pengguna)
+    if (b.action === 'unlock') {
+      const ctx = await getAuth(req);
+      if (!can(ctx, ['users.manage', 'settings.manage'])) return fail(res, 403, 'Akses ditolak.');
+      const email = clean(b.email, 120)?.toLowerCase();
+      if (email) await supabase.from('login_locks').delete().eq('email', email);
+      else await supabase.from('login_locks').delete().neq('email', '');
+      await writeAudit(supabase, ctx, 'login.unlock', 'login_locks', email || 'all', {});
+      return res.status(200).json({ ok: true });
+    }
+
+    if (!rateLimit(`login:${ip}`, 15, 60000)) return fail(res, 429, 'Terlalu banyak percobaan dari jaringan ini. Tunggu sebentar.');
+    const email = clean(b.email, 120)?.toLowerCase();
+    const password = String(b.password || '');
+    if (!email || !password) return fail(res, 400, 'Email dan kata sandi wajib diisi.');
+
+    const lock = await getLock(email);
+    const now = Date.now();
+    if (lock?.locked_until && new Date(lock.locked_until).getTime() > now) {
+      markFailure(req, 423);
+      return res.status(423).json({
+        error: `Akun terkunci karena ${MAX_FAILED} kali salah kata sandi. Coba lagi setelah ${(lock.locked_until || '').slice(0, 10)}, atau minta admin mereset kunci login.`,
+        locked_until: lock.locked_until,
+      });
+    }
+
+    const { data, error } = await supabase.auth.signInWithPassword({ email, password });
+    if (error || !data?.session) {
+      const { failed, lockedUntil } = await recordFailure(email, ip);
+      markFailure(req, 401);
+      const sisa = MAX_FAILED - failed;
+      const pesan = lockedUntil
+        ? `Akun terkunci karena ${MAX_FAILED} kali salah kata sandi. Coba lagi besok, atau minta admin mereset.`
+        : `Email atau kata sandi salah.${sisa <= 2 ? ` Sisa ${sisa} percobaan sebelum akun terkunci sampai besok.` : ''}`;
+      return res.status(401).json({ error: pesan, failed, remaining: Math.max(0, sisa), locked_until: lockedUntil });
+    }
+
+    await supabase.from('login_locks').delete().eq('email', email);
+    await writeAudit(supabase, null, 'auth.login', 'auth', data.user?.id || null, { email });
+    return res.status(200).json({
+      ok: true,
+      session: {
+        access_token: data.session.access_token,
+        refresh_token: data.session.refresh_token,
+        expires_in: data.session.expires_in,
+        expires_at: data.session.expires_at,
+        token_type: data.session.token_type,
+        user: data.user,
+      },
+    });
+  } catch (err) {
+    console.error('login API error:', err);
+    return res.status(500).json({ error: err.message || 'Terjadi kesalahan pada server.' });
+  }
+};
+
+/* ================= state (deteksi perubahan real-time, ringan) =================
+ * Client polling endpoint ini tiap beberapa detik: hanya sidik jari perubahan
+ * (jumlah + waktu terakhir), tanpa data sensitif. Bila ada perubahan, client
+ * memuat ulang data aslinya.
+ */
+const STATE_TABLES = [
+  ['news', 'status.eq.published', 'created_at'],
+  ['announcements', 'status.eq.published', 'created_at'],
+  ['agendas', 'is_published.eq.true', 'created_at'],
+  ['galleries', 'is_published.eq.true', 'created_at'],
+  ['reviews', null, 'created_at'],
+  ['site_settings', null, 'updated_at'],
+  ['banners', null, 'updated_at'],
+];
+
+export const state = async function handler(req, res) {
+  setCors(res);
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  if (req.method !== 'GET') return fail(res, 405, 'Metode tidak diizinkan.');
+  res.setHeader('Cache-Control', 'no-store');
+  try {
+    const jobs = STATE_TABLES.map(([table, filter, col]) => {
+      let q = supabase.from(table).select(col === 'updated_at' ? 'updated_at,created_at' : 'created_at,id').order(col, { ascending: false, nullsFirst: false }).limit(1);
+      if (filter) q = q.or(filter);
+      return [table, q];
+    });
+    const counts = ['news', 'reviews', 'announcements', 'teachers'].map((t) => [t, supabase.from(t).select('id', { count: 'exact', head: true })]);
+    const [fingers, cnts] = await Promise.all([
+      Promise.allSettled(jobs.map(([, p]) => p)),
+      Promise.allSettled(counts.map(([, p]) => p)),
+    ]);
+    const out = {};
+    fingers.forEach((r, i) => {
+      const row = r.status === 'fulfilled' && !r.value.error ? (r.value.data || [])[0] : null;
+      if (row) out[jobs[i][0]] = row.updated_at || row.created_at || null;
+    });
+    cnts.forEach((r, i) => {
+      const c = r.status === 'fulfilled' && !r.value.error ? r.value.count : null;
+      if (c !== null) out[`n_${counts[i][0]}`] = c;
+    });
+    return res.status(200).json({ t: Date.now(), s: out });
+  } catch (err) {
+    return res.status(200).json({ t: Date.now(), s: {} });
+  }
+};

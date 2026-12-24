@@ -2,6 +2,7 @@
 // GET /api/content?resource=home|pages|news|...  (see switch below)
 import supabase from './_lib/db-client.js';
 import { setCors, clean, fail } from './_lib/http.js';
+import { guard } from './_lib/guard.js';
 
 const nowIso = () => new Date().toISOString();
 const PUBLISHED_NEWS = () => `status.eq.published,and(status.eq.scheduled,scheduled_at.lte.${nowIso()})`;
@@ -38,6 +39,8 @@ async function paged(table, { select = '*', page = 1, limit = 12, order = 'creat
 export default async function handler(req, res) {
   setCors(res);
   if (req.method === 'OPTIONS') return res.status(204).end();
+  const g = await guard(req, 'content');
+  if (g) return res.status(g.status).json({ error: g.message });
   try {
     const resource = req.query.resource;
 

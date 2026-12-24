@@ -6,6 +6,8 @@
 import supabase from './_lib/db-client.js';
 import { getAuth, can } from './_lib/auth.js';
 import { RESOURCES, READONLY, UPDATED_AT_TABLES } from './_lib/resources.js';
+import { users } from './_lib/users.js';
+import { guard } from './_lib/guard.js';
 import { setCors, clean, sanitizeHtml, slugify, writeAudit, isSafeUrl, fail } from './_lib/http.js';
 
 function coerce(type, value) {
@@ -72,7 +74,11 @@ function statusError(ctx, def, payload, existing) {
 export default async function handler(req, res) {
   setCors(res);
   if (req.method === 'OPTIONS') return res.status(204).end();
+  const g = await guard(req, 'admin');
+  if (g) return res.status(g.status).json({ error: g.message });
   try {
+    // Penggabungan fungsi: manajemen pengguna/role kini lewat resource=__users.
+    if ((req.query.resource || req.body?.resource) === '__users') return users(req, res);
     const ctx = await getAuth(req);
     if (!ctx) return fail(res, 401, 'Silakan masuk terlebih dahulu.');
     if (!ctx.active) return fail(res, 403, 'Akun Anda dinonaktifkan.');

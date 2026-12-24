@@ -101,21 +101,20 @@ export function Login() {
     if (!password) return setError('Kata sandi wajib diisi.');
     setBusy(true);
     try {
-      const { error: authError } = await supabase.auth.signInWithPassword({ email: email.trim().toLowerCase(), password });
-      if (authError) {
-        setError(mapAuthError(authError.message));
-        return;
-      }
+      // Login lewat API sekolah (bukan langsung ke Supabase) supaya aturan
+      // keamanan berlaku: 5 kali sandi salah = akun terkunci sampai besok,
+      // dan admin dapat mereset kunci dari panel Pengguna.
+      const r: any = await post('/api/core?op=login', { email: email.trim().toLowerCase(), password }, { auth: false });
+      if (!r?.session) throw new Error('Sesi tidak diterima dari server.');
+      await supabase.auth.setSession({
+        access_token: r.session.access_token,
+        refresh_token: r.session.refresh_token,
+      });
       if (remember) {
         localStorage.removeItem('smpn1_no_persist');
       } else {
         localStorage.setItem('smpn1_no_persist', '1');
         sessionStorage.setItem('smpn1_session_alive', '1');
-      }
-      try {
-        await post('/api/me', { action: 'login' });
-      } catch {
-        /* audit is best-effort */
       }
       let target = from;
       if (!target) {
@@ -124,7 +123,7 @@ export function Login() {
           // Admin-type roles land in the Admin Control Center; guru/tendik/pustakawan/ppid
           // land in the portal where their daily work happens (they can still open /admin).
           const adminRoles = ['super_admin', 'admin', 'kepala_sekolah', 'wakasek', 'operator', 'editor'];
-          target = (m?.roles || []).some((r: string) => adminRoles.includes(r)) ? '/admin' : '/portal';
+          target = (m?.roles || []).some((r2: string) => adminRoles.includes(r2)) ? '/admin' : '/portal';
         } catch {
           target = '/portal';
         }

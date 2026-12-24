@@ -2,27 +2,72 @@
 <html lang="id">
   <head>
     <meta charset="UTF-8" />
-    <link rel="icon" type="image/png" href="/icon-192.png" />
-    <link rel="apple-touch-icon" href="/icon-192.png" />
+    <link rel="icon" type="image/svg+xml" href="/logo-sekolah.svg" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/icon-192.png" />
+    <link rel="apple-touch-icon" href="/icon-512.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="sitemap" type="application/xml" href="/api/sitemap" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-title" content="SMPN 1 Amlapura" />
     <meta name="mobile-web-app-capable" content="yes" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <meta name="theme-color" content="#102B50" />
-    <meta name="description" content="Portal resmi SMP Negeri 1 Amlapura: profil sekolah, akademik, berita, galeri, layanan informasi, perpustakaan, mading digital, dan portal warga sekolah." />
+
+    <!-- ===== SEO / GEO utama ===== -->
+    <title>SMP Negeri 1 Amlapura — Portal Resmi Sekolah | SMPN 1 Amlapura Karangasem Bali</title>
+    <meta name="description" content="Website resmi SMP Negeri 1 Amlapura (SMPN 1 Amlapura), Karangasem, Bali: profil sekolah, PPDB/SPMB, berita & prestasi, ekstrakurikuler, perpustakaan, guru & tendik, alumni, layanan informasi publik (PPID), mading digital karya siswa, dan portal warga sekolah." />
+    <meta name="keywords" content="SMP Negeri 1 Amlapura, SMPN 1 Amlapura, SMP 1 Amlapura, SMPN1 Amlapura, n1amlapura, n1amlapura.my.id, sekolah Amlapura, SMP terbaik Amlapura, SMP terbaik Karangasem, SMP Negeri Karangasem, sekolah menengah pertama Karangasem, sekolah negeri Bali, sekolah Bali timur, PPDB SMPN 1 Amlapura, SPMB SMPN 1 Amlapura, pendaftaran SMP Amlapura, prestasi SMPN 1 Amlapura, ekstrakurikuler SMPN 1 Amlapura, program unggulan SMPN 1 Amlapura, perpustakaan SMPN 1 Amlapura, guru SMPN 1 Amlapura, tendik SMPN 1 Amlapura, alumni SMPN 1 Amlapura, OSIS SMPN 1 Amlapura, mading SMPN 1 Amlapura, PPID SMPN 1 Amlapura, kalender akademik SMPN 1 Amlapura, kurikulum SMPN 1 Amlapura, lomba prestasi siswa Amlapura, sekolah rumpun ilmu Amlapura, SMP negeri Amlapura Karangasem Bali" />
+    <meta name="author" content="SMP Negeri 1 Amlapura" />
+    <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1" />
+    <meta name="googlebot" content="index, follow" />
+    <meta name="google" content="notranslate" />
+    <link rel="canonical" href="https://n1amlapura.my.id/" />
+
+    <!-- Lokasi (geo-tagging untuk pencarian lokal) -->
+    <meta name="geo.region" content="ID-BA" />
+    <meta name="geo.placename" content="Amlapura, Karangasem, Bali" />
+    <meta name="geo.position" content="-8.4470;115.6080" />
+    <meta name="ICBM" content="-8.4470, 115.6080" />
+
+    <!-- Open Graph / WhatsApp / Facebook -->
     <meta property="og:title" content="SMP Negeri 1 Amlapura — Portal Resmi Sekolah" />
-    <meta property="og:description" content="Pusat informasi, layanan, dan ruang karya warga sekolah. Konten faktual menunggu konfirmasi resmi sekolah." />
+    <meta property="og:description" content="Pusat informasi resmi SMP Negeri 1 Amlapura: profil, PPDB/SPMB, berita & prestasi, ekstrakurikuler, perpustakaan, layanan publik, dan portal warga sekolah." />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="SMP Negeri 1 Amlapura" />
     <meta property="og:locale" content="id_ID" />
-    <meta property="og:image" content="/icon-512.png" />
+    <meta property="og:url" content="https://n1amlapura.my.id/" />
+    <meta property="og:image" content="https://n1amlapura.my.id/icon-512.png" />
+    <meta property="og:image:width" content="512" />
+    <meta property="og:image:height" content="512" />
+    <meta property="og:image:alt" content="Lambang SMP Negeri 1 Amlapura" />
+
+    <!-- Twitter/X -->
     <meta name="twitter:card" content="summary_large_image" />
     <meta name="twitter:title" content="SMP Negeri 1 Amlapura — Portal Resmi Sekolah" />
-    <meta name="twitter:description" content="Pusat informasi, layanan, dan ruang karya warga sekolah." />
-    <meta name="robots" content="index, follow" />
-    <title>SMP Negeri 1 Amlapura — Portal Resmi Sekolah</title>
-  <script type="application/ld+json">{"@context": "https://schema.org", "@type": "MiddleSchool", "name": "SMP Negeri 1 Amlapura", "logo": "/icon-512.png", "address": {"@type": "PostalAddress", "addressLocality": "Amlapura", "addressRegion": "Bali", "addressCountry": "ID"}}</script>
+    <meta name="twitter:description" content="Website resmi SMP Negeri 1 Amlapura, Karangasem, Bali. Profil, SPMB/PPDB, berita, prestasi, layanan publik, dan portal warga sekolah." />
+    <meta name="twitter:image" content="https://n1amlapura.my.id/icon-512.png" />
+
+    <!-- Structured data: profil sekolah untuk Google & mesin pencari AI (GEO) -->
+    <script type="application/ld+json">
+    {
+      "@context": "https://schema.org",
+      "@type": "MiddleSchool",
+      "name": "SMP Negeri 1 Amlapura",
+      "alternateName": ["SMPN 1 Amlapura", "SMP 1 Amlapura", "n1amlapura"],
+      "url": "https://n1amlapura.my.id/",
+      "logo": "https://n1amlapura.my.id/icon-512.png",
+      "slogan": "Gratha Jnana",
+      "address": {
+        "@type": "PostalAddress",
+        "addressLocality": "Amlapura",
+        "addressRegion": "Bali",
+        "addressCountry": "ID"
+      },
+      "geo": { "@type": "GeoCoordinates", "latitude": -8.4470, "longitude": 115.6080 },
+      "areaServed": "Karangasem, Bali",
+      "sameAs": []
+    }
+    </script>
   <style>.boot{position:fixed;inset:0;display:grid;place-items:center;background:#fff}.boot i{position:absolute;width:132px;height:132px;border-radius:50%;border:4px solid transparent;border-top-color:#e8b923;border-right-color:#3ba7e0;animation:putar 1s linear infinite}.boot img{width:88px}@keyframes putar{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.boot i{animation:none}}</style>
   <script>
     // Failsafe boot: bila aplikasi gagal mount (mis. variabel Supabase belum diisi
@@ -43,7 +88,7 @@
   </script>
   </head>
   <body>
-    <div id="root"><div class="boot" role="status" aria-label="Memuat"><i></i><img src="/icon-192.png" alt=""></div></div>
+    <div id="root"><div class="boot" role="status" aria-label="Memuat"><i></i><img src="/logo-sekolah.svg" alt="Lambang SMP Negeri 1 Amlapura"></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

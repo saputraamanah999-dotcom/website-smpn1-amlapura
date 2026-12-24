@@ -10,6 +10,7 @@ import { useSite } from '../../contexts/SiteContext';
 import { fmtDate, statusLabel, statusTone } from '../../lib/format';
 import { get, post } from '../../lib/api';
 import { track } from '../../lib/analytics';
+import StarRatingInput from '../../components/StarRatingInput';
 
 const COMPLAINT_CATEGORIES = ['Akademik', 'Kesiswaan', 'Sarana & Prasarana', 'Pelayanan Administrasi', 'Keamanan & Kenyamanan', 'Lainnya'];
 
@@ -178,10 +179,13 @@ export function Complaints() {
                     {['Pengaduan', 'Layanan administrasi', 'SPMB/PPDB', 'Perpustakaan', 'Website'].map((x) => <option key={x} value={x}>{x}</option>)}
                   </Select>
                 </Field>
-                <Field label="Penilaian (1–5)">
-                  <Select value={survey.rating} onChange={(e) => setSurvey((sv) => ({ ...sv, rating: e.target.value }))}>
-                    <option value="5">5 — Sangat puas</option><option value="4">4 — Puas</option><option value="3">3 — Cukup</option><option value="2">2 — Kurang</option><option value="1">1 — Sangat kurang</option>
-                  </Select>
+                <Field label="Penilaian (tinggal pencet bintang)">
+                  <StarRatingInput
+                    value={(Number(survey.rating) || 5) as 1 | 2 | 3 | 4 | 5}
+                    onChange={(r) => setSurvey((sv) => ({ ...sv, rating: String(r) }))}
+                    size={36}
+                    disabled={surveyBusy}
+                  />
                 </Field>
                 <Field label="Komentar (opsional)"><Textarea rows={2} value={survey.comment} onChange={(e) => setSurvey((sv) => ({ ...sv, comment: e.target.value }))} maxLength={1000} /></Field>
                 <Button type="submit" variant="outline" loading={surveyBusy} className="w-full">Kirim Penilaian</Button>

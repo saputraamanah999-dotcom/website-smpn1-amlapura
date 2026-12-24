@@ -4,6 +4,7 @@ import { del, get, post, put, qs } from '../lib/api';
 import { downloadCsv, fmtDateTimeLocal, statusLabel, statusTone } from '../lib/format';
 import { parseCsv, toCsv } from '../lib/csv';
 import { useDebounced } from '../lib/hooks';
+import { useFingerprintPolling } from '../lib/realtime';
 import { useAuth } from '../contexts/AuthContext';
 import Icon from './Icon';
 import { Badge, Button, Card, Checkbox, ConfirmDialog, EmptyState, ErrorState, Field, Input, LinkButton, Modal, Pagination, Select, Skeleton, Textarea, Toggle, UploadButton, cn, useToast } from './ui';
@@ -14,6 +15,8 @@ export type FieldDef = {
   name: string;
   label: string;
   type: 'text' | 'textarea' | 'html' | 'number' | 'select' | 'toggle' | 'datetime' | 'date' | 'image' | 'file' | 'relation' | 'readonly';
+  /** Rasio potong otomatis (lebar/tinggi) untuk unggahan gambar, mis. 0.8 = potret 4:5. */
+  aspect?: number;
   required?: boolean;
   hint?: string;
   options?: { value: string; label: string }[];
@@ -105,6 +108,18 @@ export default function ResourceManager({ config }: { config: ResourceConfig }) 
   const allowed = can(config.perm);
   const limit = config.limit || 15;
   const reload = useCallback(() => setTick((t) => t + 1), []);
+
+  // Real-time: bila data modul ini diubah (dari tab/sesi lain, mis. kolaborasi
+  // admin), daftar otomatis dimuat ulang lewat sidik-jari perubahan — tanpa
+  // menimpa saat pengguna sedang menulis (form terbuka) atau menyimpan.
+  useFingerprintPolling(
+    [config.resource],
+    useCallback(() => {
+      if (!editing && !saving && !importOpen && !importing && !deleting) reload();
+      // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [editing, saving, importOpen, importing, deleting, reload]),
+    6000,
+  );
 
   const query = useMemo(() => {
     const params: Record<string, unknown> = { resource: config.resource, page, limit, search: debouncedSearch };
@@ -616,7 +631,7 @@ export default function ResourceManager({ config }: { config: ResourceConfig }) 
                   <div className="space-y-2">
                     <div className="flex gap-2">
                       <Input value={value ?? ''} onChange={(e) => setValue(e.target.value)} placeholder="/images/... atau https://..." />
-                      <UploadButton folder={f.folder || 'umum'} onUploaded={(url) => setValue(url)} label="Unggah" />
+                      <UploadButton folder={f.folder || 'umum'} aspect={f.aspect} onUploaded={(url) => setValue(url)} label="Unggah" />
                     </div>
                     {value && <img src={value} alt="Pratinjau" className="h-24 w-full rounded-xl border border-line object-cover" />}
                   </div>

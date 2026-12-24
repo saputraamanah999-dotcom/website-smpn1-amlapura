@@ -1,5 +1,6 @@
-import { lazy } from 'react';
+import { lazy, useEffect } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useLocation } from 'react-router-dom';
+import { useSite } from './contexts/SiteContext';
 import { AuthProvider, useAuth } from './contexts/AuthContext';
 import { SiteProvider } from './contexts/SiteContext';
 import { ToastProvider } from './components/ui';
@@ -57,11 +58,30 @@ function RequireAuth({ children }: { children: React.ReactNode }) {
   return <>{children}</>;
 }
 
+/** Verifikasi Google Search Console dari Pengaturan Situs (tanpa menyentuh kode). */
+function GoogleVerification() {
+  const { settings } = useSite();
+  useEffect(() => {
+    const code = (settings.google_site_verification || '').trim();
+    if (!code) return;
+    let el = document.querySelector('meta[name="google-site-verification"]');
+    if (!el) {
+      el = document.createElement('meta');
+      el.setAttribute('name', 'google-site-verification');
+      document.head.appendChild(el);
+    }
+    // Nilai boleh kode penuh atau hanya konten meta-nya.
+    el.setAttribute('content', code.includes('content=') ? (code.match(/content=["']([^"']+)["']/) || [])[1] || code : code);
+  }, [settings.google_site_verification]);
+  return null;
+}
+
 export default function App() {
   return (
     <BrowserRouter>
       <AuthProvider>
         <SiteProvider>
+          <GoogleVerification />
           <BootScreen />
           <ToastProvider>
             <Routes>

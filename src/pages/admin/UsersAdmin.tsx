@@ -107,6 +107,18 @@ export default function UsersAdmin() {
     }
   };
 
+  const unlockLogin = async (u: any) => {
+    setBusyId(u.id);
+    try {
+      await post('/api/core?op=login', { action: 'unlock', email: u.email });
+      toast.success(`Kunci login untuk ${u.email} direset. Pengguna bisa mencoba masuk lagi.`);
+    } catch (e: any) {
+      toast.error(e?.message || 'Gagal mereset kunci login.');
+    } finally {
+      setBusyId(null);
+    }
+  };
+
   const exportCsv = () => {
     downloadCsv(`pengguna-${new Date().toISOString().slice(0, 10)}.csv`, users.map((u) => ({ nama: u.full_name, email: u.email, role: (u.roles || []).join(', '), aktif: u.is_active ? 'ya' : 'tidak', dibuat: fmtDate(u.created_at) })));
     toast.success('CSV pengguna diunduh.');
@@ -168,6 +180,7 @@ export default function UsersAdmin() {
                       <td className="px-4 py-3.5">
                         <div className="flex items-center justify-end gap-1">
                           {canRoles && <button type="button" onClick={() => openRoles(u)} title="Atur role" className="rounded-lg p-2 text-slate-500 hover:bg-softblue hover:text-navy"><Icon name="key" className="h-4 w-4" /></button>}
+                          <button type="button" onClick={() => unlockLogin(u)} disabled={busyId === u.id} title="Reset kunci login (5x salah)" className="rounded-lg p-2 text-slate-500 hover:bg-softblue hover:text-navy"><Icon name="unlock" className="h-4 w-4" /></button>
                           <button type="button" onClick={() => resetPassword(u)} disabled={busyId === u.id} title="Reset kata sandi" className="rounded-lg p-2 text-slate-500 hover:bg-softblue hover:text-navy"><Icon name="refresh" className="h-4 w-4" /></button>
                           <button type="button" onClick={() => toggleActive(u)} disabled={busyId === u.id || u.id === me?.user?.id} title={u.is_active ? 'Nonaktifkan' : 'Aktifkan'} className="rounded-lg p-2 text-slate-500 hover:bg-softblue hover:text-navy disabled:opacity-30"><Icon name={u.is_active ? 'eye-off' : 'eye'} className="h-4 w-4" /></button>
                         </div>

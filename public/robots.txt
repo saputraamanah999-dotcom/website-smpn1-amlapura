@@ -1,3 +1,4 @@
+# SMP Negeri 1 Amlapura — n1amlapura.my.id
 User-agent: *
 Allow: /
 Disallow: /admin
@@ -7,4 +8,42 @@ Disallow: /reset-password
 Disallow: /lupa-password
 Disallow: /api/
 
-Sitemap: /api/sitemap
+# Mesin pencari utama: index penuh
+User-agent: Googlebot
+Allow: /
+
+User-agent: Googlebot-News
+Allow: /
+
+User-agent: Googlebot-Image
+Allow: /
+
+User-agent: Bingbot
+Allow: /
+
+User-agent: DuckDuckBot
+Allow: /
+
+User-agent: YandexBot
+Allow: /
+
+# Mesin pencari AI (GEO — Generative Engine Optimization)
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+Sitemap: https://n1amlapura.my.id/api/sitemap

@@ -1,14 +1,15 @@
-// User, role and permission administration. Every mutation requires an explicit
-// permission (users.manage / roles.manage) and is written to audit_logs.
-import supabase from './_lib/db-client.js';
-import { getAuth, can, ALL_ROLES } from './_lib/auth.js';
-import { PERMISSIONS, PERMISSION_KEYS, ROLE_LABELS } from './_lib/permissions.js';
-import { setCors, clean, writeAudit, fail, rateLimit, getIp } from './_lib/http.js';
+// Pindahan dari api/users.js (penggabungan fungsi serverless Vercel Hobby).
+// Dipanggil dari api/admin.js lewat resource=__users, dan tetap memakai aturan
+// izin + audit yang sama persis.
+import supabase from './db-client.js';
+import { getAuth, can, ALL_ROLES } from './auth.js';
+import { PERMISSIONS, PERMISSION_KEYS, ROLE_LABELS } from './permissions.js';
+import { setCors, clean, writeAudit, fail, rateLimit } from './http.js';
 
 function tempPassword() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnpqrstuvwxyz23456789';
   let s = '';
-  for (let i = 0; i < 10; i++) s += chars[Math.floor(Math.random() * chars.length)];
+  for (let i = 0; i < 10; i += 1) s += chars[Math.floor(Math.random() * chars.length)];
   return `Aml-${s}!`;
 }
 
@@ -38,7 +39,7 @@ async function listUsers(search, page, limit) {
   };
 }
 
-export default async function handler(req, res) {
+export const users = async function handler(req, res) {
   setCors(res);
   if (req.method === 'OPTIONS') return res.status(204).end();
   try {
@@ -157,4 +158,4 @@ export default async function handler(req, res) {
     console.error('users API error:', err);
     return res.status(500).json({ error: err.message || 'Terjadi kesalahan pada server.' });
   }
-}
+};

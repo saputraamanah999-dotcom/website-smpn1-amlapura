@@ -4,6 +4,7 @@ import { Badge, Button, Card, EmptyState, ErrorState, Field, Input, Skeleton, Te
 import { useFetch } from '../../lib/hooks';
 import { useAuth } from '../../contexts/AuthContext';
 import BrandPanel from '../../components/BrandPanel';
+import HomeSectionsEditor from '../../admin/HomeSectionsEditor';
 import { put } from '../../lib/api';
 
 const GROUP_LABELS: Record<string, string> = {
@@ -101,7 +102,7 @@ export default function SettingsAdmin() {
               {list.map((row) => {
                 const isLocked = locked(row);
                 const dirty = (draft[row.key] ?? '') !== (row.value ?? '');
-                const long = row.key === 'home_sections' || row.key === 'hero_subtitle' || row.key === 'footer_description' || row.key === 'watermark';
+                const long = row.key === 'hero_subtitle' || row.key === 'footer_description' || row.key === 'watermark' || row.key === 'seo_keywords';
                 return (
                   <div key={row.id} className={cn('rounded-2xl border p-4', isLocked ? 'border-gold/30 bg-gold/5' : 'border-line bg-mist/30')}>
                     <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
@@ -119,7 +120,18 @@ export default function SettingsAdmin() {
                       </div>
                     </div>
                     <div className="mt-3">
-                      {row.key.endsWith('_aktif') ? (
+                      {row.key === 'home_sections' ? (
+                        <>
+                          <HomeSectionsEditor value={draft[row.key] ?? '[]'} onChange={(v) => setDraft((d) => ({ ...d, home_sections: v }))} disabled={isLocked} />
+                          <details className="mt-3 rounded-xl border border-line bg-white p-3">
+                            <summary className="cursor-pointer text-xs font-semibold text-muted">Lanjutan (JSON — untuk pengguna mahir)</summary>
+                            <div className="mt-2">
+                              <Textarea rows={8} value={draft[row.key] ?? ''} onChange={(e) => setDraft((d) => ({ ...d, [row.key]: e.target.value }))} disabled={isLocked} className="font-mono text-[12.5px]" />
+                              {jsonError && <p className="mt-1.5 text-xs font-medium text-danger">{jsonError}</p>}
+                            </div>
+                          </details>
+                        </>
+                      ) : row.key.endsWith('_aktif') ? (
                         <button type="button" role="switch" aria-checked={draft[row.key] !== 'tidak'} aria-label={row.label} disabled={isLocked}
                           onClick={() => setDraft((d) => ({ ...d, [row.key]: d[row.key] === 'tidak' ? 'ya' : 'tidak' }))}
                           className={cn('h-8 w-14 rounded-full p-1 transition-colors duration-300', draft[row.key] !== 'tidak' ? 'bg-academic' : 'bg-slate-300')}>
@@ -130,8 +142,6 @@ export default function SettingsAdmin() {
                       ) : (
                         <Input value={draft[row.key] ?? ''} onChange={(e) => setDraft((d) => ({ ...d, [row.key]: e.target.value }))} disabled={isLocked} />
                       )}
-                      {row.key === 'home_sections' && jsonError && <p className="mt-1.5 text-xs font-medium text-danger">{jsonError}</p>}
-                      {row.key === 'home_sections' && !jsonError && <p className="mt-1.5 text-xs text-muted">Format: array objek <code>{'{ "key": "hero", "enabled": true, "title": "", "limit": 6 }'}</code>. Key yang tersedia: hero, quicklinks, principal, profile, stats, programs, news, agenda, gallery, mading, library, faq, contact.</p>}
                       {isLocked && <p className="mt-1.5 text-xs text-[#8a6d20]">Hanya Super Admin yang dapat mengubah pengaturan ini. Nama resmi sekolah dan watermark juga dilindungi di sisi server.</p>}
                     </div>
                   </div>

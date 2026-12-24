@@ -184,14 +184,24 @@ export function NewsDetail() {
 
   const jsonLd = {
     '@context': 'https://schema.org',
-    '@type': 'Article',
+    '@type': 'NewsArticle',
     headline: n.title,
     description: n.excerpt || stripHtml(n.body, 160),
     datePublished: n.published_at,
     dateModified: n.updated_at || n.published_at,
+    inLanguage: 'id-ID',
+    keywords: n.tags || undefined,
+    articleSection: n.news_categories?.name || undefined,
+    // Nama perorangan (penulis/tokoh yang berprestasi) ikut terindeks Google
+    // lewat skema Person + mention, mis. nama pemenang lomba di kolom tags.
     author: { '@type': 'Person', name: n.author_name || 'Redaksi Sekolah' },
-    publisher: { '@type': 'Organization', name: 'SMP Negeri 1 Amlapura' },
-    image: n.cover_url ? `${window.location.origin}${n.cover_url.startsWith('http') ? '' : ''}${n.cover_url}` : undefined,
+    publisher: {
+      '@type': 'Organization',
+      name: 'SMP Negeri 1 Amlapura',
+      logo: { '@type': 'ImageObject', url: `${window.location.origin}/icon-512.png` },
+    },
+    mainEntityOfPage: { '@type': 'WebPage', '@id': window.location.href },
+    image: n.cover_url ? (n.cover_url.startsWith('http') ? n.cover_url : `${window.location.origin}${n.cover_url}`) : undefined,
   };
 
   return (

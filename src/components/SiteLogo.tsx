@@ -12,7 +12,7 @@ export default function SiteLogo({ className = 'h-11 w-11', alt }: { className?:
   const isOfficial = !!logo;
   return (
     <img
-      src={isOfficial ? logo : '/logo.png'}
+      src={isOfficial ? logo : '/logo-sekolah.svg'}
       alt={alt || ('Logo SMP Negeri 1 Amlapura')}
       className={cn('shrink-0 object-contain', className)}
       draggable={false}

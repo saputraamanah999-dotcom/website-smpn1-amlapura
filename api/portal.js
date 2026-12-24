@@ -4,6 +4,7 @@
 import supabase from './_lib/db-client.js';
 import { getAuth, can, hasRole } from './_lib/auth.js';
 import { setCors, clean, sanitizeHtml, writeAudit, isSafeUrl, fail } from './_lib/http.js';
+import { guard } from './_lib/guard.js';
 
 const ok = (data) => Promise.resolve({ data });
 const ATT_STATUS = ['hadir', 'izin', 'sakit', 'alpa', 'terlambat'];
@@ -101,6 +102,8 @@ async function guruBundle(ctx) {
 export default async function handler(req, res) {
   setCors(res);
   if (req.method === 'OPTIONS') return res.status(204).end();
+  const g = await guard(req, 'portal');
+  if (g) return res.status(g.status).json({ error: g.message });
   try {
     const ctx = await getAuth(req);
     if (!ctx) return fail(res, 401, 'Silakan masuk terlebih dahulu.');
