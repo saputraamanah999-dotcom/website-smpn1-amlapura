@@ -90,11 +90,25 @@ test('registry resource: alumni & barang hilang terdaftar dengan kolom wajar', (
   assert.ok(['lost', 'found', 'returned'].every((s) => true)); // status dibatasi di DB
 });
 
-test('endpoint API tersedia sebagai fungsi terpisah (bukan rewrite)', async () => {
-  const { existsSync, readFileSync } = await import('node:fs');
-  for (const p of ['me', 'notifications', 'cases', 'reviews', 'search', 'sitemap']) {
-    assert.ok(existsSync(new URL(`../../api/${p}.js`, import.meta.url)), `api/${p}.js harus ada`);
+test('arsitektur v5.1: API digabung menjadi maks 6 fungsi (hemat kuota Vercel Hobby)', async () => {
+  const { existsSync, readdirSync, readFileSync } = await import('node:fs');
+  // Semua endpoint ringan hidup di core.js sebagai op=...
+  const core = readFileSync(new URL('../../api/core.js', import.meta.url), 'utf8');
+  for (const op of ['me', 'notifications', 'cases', 'reviews', 'search', 'sitemap', 'stats', 'osis', 'analytics', 'login', 'state']) {
+    assert.ok(core.includes(op), `core.js harus melayani op=${op}`);
   }
+  // Manajemen pengguna digabung ke admin lewat resource=__users
+  const admin = readFileSync(new URL('../../api/admin.js', import.meta.url), 'utf8');
+  assert.ok(admin.includes('__users'), 'admin.js harus menangani resource=__users');
+  // File wrapper lama tidak boleh kembali (tiap file = 1 kuota fungsi)
+  for (const p of ['me', 'notifications', 'cases', 'reviews', 'search', 'sitemap', 'stats', 'osis', 'analytics', 'users']) {
+    assert.equal(existsSync(new URL(`../../api/${p}.js`, import.meta.url)), false, `api/${p}.js harus TIDAK ada (digabung)`);
+  }
+  const files = readdirSync(new URL('../../api', import.meta.url)).filter((f) => f.endsWith('.js') && f !== '_lib');
+  assert.ok(files.length <= 12, `jumlah fungsi serverless harus <= 12, ada ${files.length}`);
+  assert.ok(files.length <= 6, `target penggabungan v5.1: <= 6 fungsi, ada ${files.length}`);
+  // Rewrite jalur lama tetap ada sebagai jaring pengaman
   const cfg = JSON.parse(readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8'));
-  assert.equal(cfg.rewrites.some((r) => r.source.startsWith('/api/')), false, 'API tidak lagi memakai rewrite');
+  assert.equal(cfg.rewrites.some((r) => r.source === '/api/reviews'), true, 'rewrite /api/reviews harus ada');
+  assert.equal(cfg.rewrites.some((r) => r.source === '/api/users'), true, 'rewrite /api/users harus ada');
 });

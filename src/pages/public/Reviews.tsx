@@ -2,7 +2,9 @@
 import { useEffect, useMemo, useState } from 'react';
 import Seo from '../../components/Seo';
 import Icon from '../../components/Icon';
-import { RatingFaces, RatingFaceIcon, RATING_LABELS, type RatingFace } from '../../components/RatingFaces';
+import { RatingFaceIcon, RATING_LABELS, type RatingFace } from '../../components/RatingFaces';
+import StarRatingInput from '../../components/StarRatingInput';
+import ReviewCelebration from '../../components/ReviewCelebration';
 import VerifiedBadge from '../../components/VerifiedBadge';
 import ReviewsStats, { type ReviewStats } from '../../components/ReviewsStats';
 import { Badge, Button, Card, EmptyState, ErrorState, Field, Input, Notice, PageHero, Skeleton, Textarea, cn, useToast } from '../../components/ui';
@@ -23,6 +25,7 @@ export default function Reviews() {
   const [form, setForm] = useState({ name: '', rating: 5 as RatingFace, body: '' });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [celebrate, setCelebrate] = useState(false);
   const [hasToken] = useState(() => { try { return !!localStorage.getItem(KEY); } catch { return false; } });
   const [filter, setFilter] = useState<number>(0);
   const [visible, setVisible] = useState(6);
@@ -55,6 +58,8 @@ export default function Reviews() {
       try { if (r?.token) localStorage.setItem(KEY, r.token); } catch { /* abaikan */ }
       setForm((f) => ({ ...f, body: '' }));
       toast.success('Ulasan berhasil dikirim. Terima kasih!');
+      setCelebrate(true);
+      window.setTimeout(() => setCelebrate(false), 3200);
       await Promise.all([reloadStats(), reloadList()]);
     } catch (err: any) {
       setError(err?.message || 'Gagal mengirim ulasan. Coba lagi.');
@@ -88,14 +93,22 @@ export default function Reviews() {
                 </div>
               </div>
               {hasToken && <Notice tone="info" className="mt-4">Anda sudah pernah mengirim ulasan dari perangkat ini. Mengirim ulang akan memperbarui ulasan lama, bukan menambah baris baru.</Notice>}
-              <form onSubmit={submit} className="mt-4 space-y-4">
+              {celebrate && (
+                <div className="mt-4 rounded-2xl border border-gold/40 bg-gold/5">
+                  <p className="pt-3 text-center text-[13.5px] font-bold text-navy">Terima kasih! Ulasan Anda sudah tampil di beranda.</p>
+                  <ReviewCelebration onDone={() => setCelebrate(false)} />
+                </div>
+              )}
+              <form onSubmit={submit} className={celebrate ? 'mt-2 space-y-4' : 'mt-4 space-y-4'}>
                 <Field label="Nama" required>
                   <Input value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} placeholder="Nama Anda" maxLength={60} autoComplete="name" aria-label="Nama" />
                 </Field>
                 <div>
                   <span className="mb-1.5 flex items-center gap-1 text-[13px] font-semibold text-navy">Rating <span className="text-danger">*</span></span>
-                  <RatingFaces value={form.rating} onChange={(r) => setForm({ ...form, rating: r })} size={44} />
-                  <span className="mt-1 block text-xs text-muted">Pilihan Anda: <strong className="text-navy">{RATING_LABELS[form.rating]}</strong></span>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <StarRatingInput value={form.rating} onChange={(r) => setForm({ ...form, rating: r })} size={42} disabled={busy} />
+                    <span className="rating-face-follow" aria-hidden="true"><RatingFaceIcon rating={form.rating} size={46} /></span>
+                  </div>
                 </div>
                 <Field label="Ulasan" required>
                   <Textarea rows={4} value={form.body} onChange={(e) => setForm({ ...form, body: e.target.value })} placeholder="Ceritakan pengalaman Anda di sekolah ini…" maxLength={800} aria-label="Ulasan" />

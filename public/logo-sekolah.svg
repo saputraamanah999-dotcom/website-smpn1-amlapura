@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-label="Lambang SMP Negeri 1 Amlapura">
+  <defs>
+    <linearGradient id="shieldGrad" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="#16406e"/>
+      <stop offset="100%" stop-color="#0e2c50"/>
+    </linearGradient>
+  </defs>
+  <!-- Perisai -->
+  <path d="M128 14 L226 40 L226 132 C226 186 186 222 128 242 C70 222 30 186 30 132 L30 40 Z" fill="url(#shieldGrad)" stroke="#E8B923" stroke-width="7" stroke-linejoin="round"/>
+  <path d="M128 30 L212 51 L212 132 C212 178 178 210 128 227 C78 210 44 178 44 132 L44 51 Z" fill="none" stroke="#E8B923" stroke-width="2.4" opacity="0.55"/>
+  <!-- Bintang -->
+  <path d="M128 46 l7.2 14.6 16.1 2.3-11.7 11.4 2.8 16-14.4-7.6-14.4 7.6 2.8-16-11.7-11.4 16.1-2.3Z" fill="#E8B923"/>
+  <!-- Buku terbuka -->
+  <path d="M66 128 C88 118 110 118 126 128 L126 172 C110 162 88 162 66 172 Z" fill="#f7f9fc" stroke="#E8B923" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M190 128 C168 118 146 118 130 128 L130 172 C146 162 168 162 190 172 Z" fill="#e6edf6" stroke="#E8B923" stroke-width="3" stroke-linejoin="round"/>
+  <path d="M126 128 L130 128 L130 172 L126 172 Z" fill="#c9d6e6"/>
+  <path d="M78 138 C92 132 108 132 118 137 M78 150 C92 144 108 144 118 149" stroke="#9db3cc" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+  <path d="M178 138 C164 132 148 132 138 137 M178 150 C164 144 148 144 138 149" stroke="#9db3cc" stroke-width="2.6" fill="none" stroke-linecap="round"/>
+  <!-- Pita nomor -->
+  <rect x="70" y="184" width="116" height="30" rx="15" fill="#E8B923"/>
+  <text x="128" y="205.5" text-anchor="middle" font-family="Arial, Helvetica, sans-serif" font-size="19" font-weight="800" fill="#0e2c50" letter-spacing="1">SMPN 1</text>
+</svg>

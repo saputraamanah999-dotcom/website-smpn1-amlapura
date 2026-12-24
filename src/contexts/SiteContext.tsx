@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { get } from '../lib/api';
+import { useLiveTables } from '../lib/realtime';
 
 export type MenuItem = { id: number; label: string; url: string; parent_id: number | null; icon?: string | null; sort_order: number; target?: string; is_visible: boolean };
 export type Banner = { id: number; title: string; body?: string | null; updated_at?: string | null; display_type?: string | null; priority?: string | null; cta_label?: string | null; cta_url?: string | null; category?: string | null; image_url?: string | null; alt_text?: string | null; color?: string | null; device_target?: string | null; page_target?: string | null; frequency?: string | null; target_audience?: string | null };
@@ -56,6 +57,12 @@ export function SiteProvider({ children }: { children: ReactNode }) {
   }, [warna, logoUrl]);
 
   const refresh = useCallback(() => setTick((t) => t + 1), []);
+
+  // Real-time tanpa refresh: perubahan pengaturan/menu/banner dari Admin
+  // langsung terlihat oleh semua pengunjung (websocket Supabase + polling
+  // sidik-jari sebagai cadangan).
+  useLiveTables(['site_settings', 'navigation_menus', 'banners'], refresh, 6000);
+
   const value = useMemo(() => ({ settings, menus, banners, loading, refresh }), [settings, menus, banners, loading, refresh]);
   return <SiteContext.Provider value={value}>{children}</SiteContext.Provider>;
 }

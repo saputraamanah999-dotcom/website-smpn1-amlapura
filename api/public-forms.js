@@ -3,6 +3,7 @@
 // GET  ?type=complaint|ppdb|info&code=...  (ppdb also requires birth_date)
 import supabase from './_lib/db-client.js';
 import { setCors, clean, sanitizeHtml, getIp, rateLimit, randomCode, slugify, fail } from './_lib/http.js';
+import { guard } from './_lib/guard.js';
 
 const YEAR = new Date().getFullYear();
 
@@ -13,6 +14,8 @@ function validPhone(v) {
 export default async function handler(req, res) {
   setCors(res);
   if (req.method === 'OPTIONS') return res.status(204).end();
+  const g = await guard(req, 'forms');
+  if (g) return res.status(g.status).json({ error: g.message });
   const ip = getIp(req);
   try {
     if (req.method === 'GET') {

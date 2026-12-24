@@ -88,8 +88,9 @@ function HeroSlider({ slides, settings, teachers = [] }: { slides: any[]; settin
   const principalName = (settings.principal_name || '').trim();
   const teacherPhotos = teachers.filter((t: any) => t && t.photo_url).slice(0, 4);
   const bgPhoto = (settings.hero_bg_image || '').trim();
-  const bgOpacity = Math.min(100, Math.max(0, Number(settings.hero_bg_opacity ?? 35) || 0)) / 100;
-  const ornamentOpacity = Math.min(100, Math.max(0, Number(settings.hero_ornamen_opacity ?? 55) || 0)) / 100;
+  const bgOpacity = Math.min(100, Math.max(0, Number(settings.hero_bg_opacity ?? 45) || 0)) / 100;
+  const ornamentOpacity = Math.min(100, Math.max(0, Number(settings.hero_ornamen_opacity ?? 40) || 0)) / 100;
+  const hasPhoto = !!(bgPhoto || s.image_url);
 
   return (
     <section
@@ -123,8 +124,12 @@ function HeroSlider({ slides, settings, teachers = [] }: { slides: any[]; settin
       {s.image_url ? (
         <img key={`img-${s.id}-${index}`} src={s.image_url} alt={s.alt_text || ''} className="hero-photo absolute inset-0 h-full w-full object-cover" />
       ) : null}
-      <div className="absolute inset-0 bg-[linear-gradient(100deg,rgba(10,32,56,0.94)_0%,rgba(18,53,91,0.78)_46%,rgba(26,74,120,0.34)_100%)]" />
-      <div className="absolute inset-0 opacity-50" style={{ background: `linear-gradient(118deg, ${settings.hero_warna_1 || '#0A2038'}, ${settings.hero_warna_2 || '#1A4A78'})` }} aria-hidden="true" />
+      <div className="absolute inset-0" style={{ background: hasPhoto
+        ? 'linear-gradient(100deg, rgba(10,32,56,0.84) 0%, rgba(18,53,91,0.48) 46%, rgba(10,32,56,0.34) 100%)'
+        : 'linear-gradient(100deg, rgba(10,32,56,0.94) 0%, rgba(18,53,91,0.78) 46%, rgba(26,74,120,0.34) 100%)' }} />
+      {!hasPhoto && (
+        <div className="absolute inset-0 opacity-50" style={{ background: `linear-gradient(118deg, ${settings.hero_warna_1 || '#0A2038'}, ${settings.hero_warna_2 || '#1A4A78'})` }} aria-hidden="true" />
+      )}
 
       <div className="container-school relative flex flex-1 items-center py-12 pb-28 sm:py-16 md:pb-16">
         <div className="grid w-full gap-10 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">

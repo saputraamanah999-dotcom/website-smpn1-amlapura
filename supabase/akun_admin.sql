@@ -1,21 +1,28 @@
 -- ============================================================================
--- AKUN ADMIN DEMO — jalankan bila login admin gagal ("Email atau kata sandi salah")
+-- AKUN ADMIN UTAMA (PRODUKSI) — SMP Negeri 1 Amlapura
 -- ============================================================================
--- Supabase Dashboard → SQL Editor → New query → paste seluruh isi file → Run.
--- Idempotent: akun yang sudah ada tidak dibuat ulang. Sandi demo direset ke
--- Admin123! agar login selalu berhasil (akun ini khusus demo, bukan produksi).
+-- Jalankan di Supabase Dashboard → SQL Editor → paste seluruh isi file → Run.
+-- IDEMPOTENT: aman dijalankan berulang, tidak menimpa data lain.
 --
--- Setelah selesai, masuk di https://<domain-anda>/login dengan:
---   Email    : superadmin@demo.amlapura.sch.id
---   Password : Admin123!
+-- Akun ini adalah SATU-SATUNYA akun super admin utama. Kata sandi disimpan
+-- dalam bentuk HASH bcrypt ($2a$10) — bukan teks asli — sehingga berkas ini
+-- aman untuk repositori publik. Kata sandi asli hanya diketahui pemilik
+-- akun (jangan dibagikan; ganti berkala dari Admin → Pengguna).
 --
--- PENTING: akun ini untuk pengujian. Sebelum produksi, ganti sandi dari
--- Admin → Pengguna, lalu hapus/dinonaktifkan akun demo lain.
+-- Semua akun demo (superadmin@demo.amlapura.sch.id, editor@..., guru@...,
+-- siswa@..., wali@...) DIHAPUS di sini. Lihat juga migrasi_v7.sql.
 -- ============================================================================
 
 create extension if not exists pgcrypto;
 
--- 1) Buat user di Supabase Auth (email langsung terkonfirmasi)
+-- 1) Hapus seluruh akun demo (profil & role ikut dibersihkan)
+delete from user_roles
+where user_id in (select id from auth.users where email like '%@demo.amlapura.sch.id');
+delete from profiles
+where id in (select id from auth.users where email like '%@demo.amlapura.sch.id');
+delete from auth.users where email like '%@demo.amlapura.sch.id';
+
+-- 2) Pastikan akun admin utama ada (email resmi sekolah/pemilik situs)
 insert into auth.users (
   instance_id, id, aud, role, email, encrypted_password, email_confirmed_at,
   raw_app_meta_data, raw_user_meta_data, created_at, updated_at,
@@ -26,44 +33,37 @@ select
   gen_random_uuid(),
   'authenticated',
   'authenticated',
-  'superadmin@demo.amlapura.sch.id',
-  crypt('Admin123!', gen_salt('bf')),
+  'saputraamanah999@gmail.com',
+  '$2a$10$947YGDxDBdDHlU/U/2rJme6JlnWfKp17WU7s1FfZMXm0DVsRZ6dcO',
   now(),
   '{"provider":"email","providers":["email"]}',
-  '{}',
+  '{"full_name":"Administrator"}',
   now(), now(), '', '', '', ''
-where not exists (select 1 from auth.users where email = 'superadmin@demo.amlapura.sch.id');
+where not exists (select 1 from auth.users where email = 'saputraamanah999@gmail.com');
 
--- Pastikan sandi demo diketahui (hanya untuk akun demo).
-update auth.users
-set encrypted_password = crypt('Admin123!', gen_salt('bf')),
-    email_confirmed_at = now()
-where email = 'superadmin@demo.amlapura.sch.id';
-
--- 2) Profil + role super_admin
+-- 3) Profil + role super_admin untuk akun utama
 insert into profiles (id, email, full_name, role, is_active)
-select id, email, 'Super Admin Demo', 'super_admin', true
+select id, email, 'Administrator', 'super_admin', true
 from auth.users
-where email = 'superadmin@demo.amlapura.sch.id'
+where email = 'saputraamanah999@gmail.com'
   and not exists (select 1 from profiles p where p.id = auth.users.id);
 
+update profiles
+set role = 'super_admin', is_active = true, email = 'saputraamanah999@gmail.com'
+where id = (select id from auth.users where email = 'saputraamanah999@gmail.com');
+
 insert into user_roles (user_id, role)
-select id, 'super_admin'
-from auth.users
-where email = 'superadmin@demo.amlapura.sch.id'
+select id, 'super_admin' from auth.users
+where email = 'saputraamanah999@gmail.com'
   and not exists (
     select 1 from user_roles ur
     where ur.user_id = auth.users.id and ur.role = 'super_admin'
   );
 
--- 3) Pastikan profil aktif (untuk akun yang sudah ada tapi terkunci)
-update profiles
-set role = 'super_admin', is_active = true
-where id = (select id from auth.users where email = 'superadmin@demo.amlapura.sch.id');
+-- 4) Bersihkan kunci login lama milik akun yang sudah dihapus
+delete from login_locks where email like '%@demo.amlapura.sch.id';
 
-insert into user_roles (user_id, role)
-select id, 'super_admin' from auth.users
-where email = 'superadmin@demo.amlapura.sch.id'
-on conflict (user_id, role) do nothing;
-
--- Selesai. Muat ulang halaman login lalu masuk.
+-- Selesai. Masuk di /login dengan email admin utama.
+-- Jika lupa kata sandi: Admin → Pengguna → "Reset sandi" mengirim sementara,
+-- atau jalankan ulang bagian 2) dengan hash baru (bikin hash dengan bcrypt).
+-- ============================================================================

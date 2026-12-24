@@ -6,9 +6,13 @@ import sharp from 'sharp';
 import supabase from './_lib/db-client.js';
 import { getAuth, can } from './_lib/auth.js';
 import { setCors, clean, getIp, rateLimit, randomCode, slugify, writeAudit, fail } from './_lib/http.js';
+import { guard } from './_lib/guard.js';
 
 const MIME_EXT = {
-  'image/jpeg': ['jpg', 'jpeg'], 
+  'image/jpeg': ['jpg', 'jpeg'],
+  'image/png': ['png'],
+  'image/webp': ['webp'],
+  'image/gif': ['gif'],
   'application/pdf': ['pdf'], 'application/msword': ['doc'],
   'application/vnd.openxmlformats-officedocument.wordprocessingml.document': ['docx'],
   'application/vnd.ms-excel': ['xls'], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet': ['xlsx'],
@@ -38,6 +42,8 @@ const USAGE_CHECKS = [
 export default async function handler(req, res) {
   setCors(res);
   if (req.method === 'OPTIONS') return res.status(204).end();
+  const g = await guard(req, 'upload');
+  if (g) return res.status(g.status).json({ error: g.message });
   try {
     if (req.method === 'GET') {
       const ctx = await getAuth(req);
@@ -113,6 +119,19 @@ export default async function handler(req, res) {
         buffer = await sharp(buffer, { limitInputPixels: 40_000_000 }).rotate()
           .resize({ width: 2000, height: 2000, fit: 'inside', withoutEnlargement: true }).jpeg({ quality: 85 }).toBuffer();
       } catch { return fail(res, 400, 'Gambar JPG rusak atau tidak valid.'); }
+    }
+    if (contentType === 'image/png') {
+      // PNG dibuat ulang juga: chunk tidak dikenal (tempat menyelipkan kode) dibuang sharp.
+      try {
+        buffer = await sharp(buffer, { limitInputPixels: 40_000_000 })
+          .resize({ width: 2000, height: 2000, fit: 'inside', withoutEnlargement: true }).png({ compressionLevel: 9 }).toBuffer();
+      } catch { return fail(res, 400, 'Gambar PNG rusak atau tidak valid.'); }
+    }
+    if (contentType === 'image/webp') {
+      try {
+        buffer = await sharp(buffer, { limitInputPixels: 40_000_000 })
+          .resize({ width: 2000, height: 2000, fit: 'inside', withoutEnlargement: true }).webp({ quality: 85 }).toBuffer();
+      } catch { return fail(res, 400, 'Gambar WebP rusak atau tidak valid.'); }
     }
     if (scope === 'form' && !['image/jpeg', 'application/pdf'].includes(contentType)) return fail(res, 400, 'Formulir hanya menerima JPG atau PDF.');
 

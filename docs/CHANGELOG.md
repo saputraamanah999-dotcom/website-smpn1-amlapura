@@ -1,5 +1,21 @@
 # Changelog
 
+## 5.1.0 — 2026-12-24 (Hardening Produksi v5.1)
+- **API digabung 16 → 6 fungsi** (dispatcher `op=` di `core.js`, pengguna digabung ke `admin.js`), aman untuk kuota 12 Vercel Hobby; jalur lama dipetakan otomatis di `src/lib/api.ts` + rewrite `vercel.json`.
+- **Guard keamanan baru** (`api/_lib/guard.js`): rate limit per-IP, blokir otomatis penyerang 4xx beruntun, blokir IP manual (`blocked_ips`), header CSP `frame-ancestors 'none'` + `X-Frame-Options: DENY`.
+- **Login via API**: 5x sandi salah → terkunci sampai besok (`login_locks`, WITA), admin reset dari Pengguna (ikon gembok); audit tetap tercatat.
+- **Unggahan**: PNG/WebP dibuat-ulang sharp (EXIF/chunk sisipan dibuang).
+- **SQL produksi**: `migrasi_v7.sql` (hapus demo, login_locks, blocked_ips, Realtime 11 tabel, 15+ indeks trigram, pengaturan SEO) + `akun_admin.sql` (akun admin utama, sandi hash bcrypt, tanpa akun demo).
+- **Real-time**: `src/lib/realtime.ts` (Supabase Realtime + polling sidik-jari `op=state`) untuk SiteContext, ulasan, dan daftar admin; tanpa refresh.
+- **Boot screen 5 detik** dengan angka persentase + bar progres.
+- **Ulasan**: bintang ala Play Store (`StarRatingInput`), selebrasi **three.js** (`ReviewCelebration`, lazy), wajah emoji animasi tetap; survei layanan juga naik ke bintang.
+- **Motif candi/masjid dihapus** (`hero-ornament`/`hero-pattern` → pola geometris bersih; `SectionDivider` baru).
+- **Logo AI diganti** emblem `public/logo-sekolah.svg` + ikon 192/512 dibuat ulang; hero overlay lebih jernih (foto tidak burem).
+- **Anti-salin default aktif** + penanganan tekan-lama mobile (balon "Salin teks" hilang).
+- **Admin**: config modul **Alumni** & **Barang Hilang/Ditemukan** (tadi "Resource tidak dikenal"); **HomeSectionsEditor** (saklar + panah, JSON jadi "Lanjutan"); ikon `unlock` & `package-search`.
+- **SEO/GEO**: index.html mega-meta + 36 kata kunci + JSON-LD MiddleSchool; robots.txt multi-bot + AI bots; NewsArticle JSON-LD dengan Person/keywords; verifikasi Google dari Pengaturan Situs.
+- Dokumentasi: `docs/FIX_REPORT_v5.1.md`.
+
 ## 4.0.0 — 2026-12-23 (Prompt Perbaikan & Penambahan Fitur v4)
 - **Loading awal:** `BootScreen` tampil minimal 1,1 detik, menunggu data situs + sesi + font (maks 6 detik), memudar halus 0,65 detik. Menggantikan spinner yang langsung hilang.
 - **Latar hero:** full-bleed, opasitas foto/logo 0–100, opasitas garis candi 0–100, unggah foto latar dari Admin → Beranda. Watermark logo transparan `public/logo-watermark.png`.

@@ -28,6 +28,36 @@ export class ApiError extends Error {
 
 type ApiOptions = { method?: string; body?: unknown; auth?: boolean };
 
+/**
+ * Pemetaan endpoint lama → endpoint gabungan (hemat kuota 12 fungsi Vercel
+ * Hobby). Semua panggilan lama di seluruh aplikasi otomatis diarahkan ke
+ * function gabungan tanpa mengubah satu pun halaman.
+ */
+const LEGACY_ENDPOINTS: Array<[string, string]> = [
+  ['/api/me', '/api/core?op=me'],
+  ['/api/notifications', '/api/core?op=notifications'],
+  ['/api/cases', '/api/core?op=cases'],
+  ['/api/reviews', '/api/core?op=reviews'],
+  ['/api/search', '/api/core?op=search'],
+  ['/api/sitemap', '/api/core?op=sitemap'],
+  ['/api/stats', '/api/core?op=stats'],
+  ['/api/analytics', '/api/core?op=analytics'],
+  ['/api/osis', '/api/core?op=osis'],
+  ['/api/users', '/api/admin?resource=__users'],
+];
+
+function mapLegacyPath(path: string): string {
+  for (const [from, to] of LEGACY_ENDPOINTS) {
+    if (path === from) return to;
+    if (path.startsWith(`${from}?`) || path.startsWith(`${from}&`)) {
+      const [toBase, toQuery] = to.split('?');
+      const extra = path.slice(from.length + 1);
+      return toQuery ? `${toBase}?${toQuery}&${extra}` : `${toBase}?${extra}`;
+    }
+  }
+  return path;
+}
+
 export async function api<T = any>(path: string, opts: ApiOptions = {}): Promise<T> {
   const headers: Record<string, string> = { 'Content-Type': 'application/json' };
   if (opts.auth !== false) {
@@ -36,7 +66,7 @@ export async function api<T = any>(path: string, opts: ApiOptions = {}): Promise
   }
   let res: Response;
   try {
-    res = await fetch(path, {
+    res = await fetch(mapLegacyPath(path), {
       method: opts.method || 'GET',
       headers,
       body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
@@ -58,7 +88,7 @@ export async function api<T = any>(path: string, opts: ApiOptions = {}): Promise
 }
 
 export const get = <T = any>(path: string) => api<T>(path);
-export const post = <T = any>(path: string, body: unknown) => api<T>(path, { method: 'POST', body });
+export const post = <T = any>(path: string, body: unknown, opts: ApiOptions = {}) => api<T>(path, { ...opts, method: 'POST', body });
 export const put = <T = any>(path: string, body: unknown) => api<T>(path, { method: 'PUT', body });
 export const del = <T = any>(path: string, body: unknown) => api<T>(path, { method: 'DELETE', body });
 

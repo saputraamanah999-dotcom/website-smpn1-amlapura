@@ -5,7 +5,7 @@ import {
   ShieldCheck, Search, Menu, X, ChevronDown, ChevronRight, ChevronLeft, ArrowRight, ArrowUpRight, ArrowLeft, Bell, LogOut, LayoutDashboard,
   Settings, Circle, Clock, MapPin, Phone, Mail, Send, CheckCircle2, AlertTriangle, AlertCircle, Lock, Eye, EyeOff, Plus, Pencil, Trash2,
   RefreshCw, Filter, ExternalLink, Copy, Share2, Star, Heart, User, UserPlus, UserCheck, BarChart3, Database, FolderOpen, ImagePlus,
-  ListChecks, Layers, Palette, KeyRound, Activity, PanelLeft, MoreVertical, Save, Check, Loader2, PlayCircle, Quote, Hash, Tag, Inbox, FilePlus2, CalendarDays, SquarePen, MonitorSmartphone, Wifi, CircleHelp, Moon, Sun, Pause, Contrast, CircleDot, HandCoins, PackageOpen, CircleUserRound, Instagram, Facebook, Youtube, Twitter, Music2, BadgeCheck,
+  ListChecks, Layers, Palette, KeyRound, Activity, PanelLeft, MoreVertical, Save, Check, Loader2, PlayCircle, Quote, Hash, Tag, Inbox, FilePlus2, CalendarDays, SquarePen, MonitorSmartphone, Wifi, CircleHelp, Moon, Sun, Pause, Contrast, CircleDot, HandCoins, PackageOpen, CircleUserRound, Instagram, Facebook, Youtube, Twitter, Music2, BadgeCheck, LockOpen, PackageSearch,
 } from 'lucide-react';
 
 const MAP: Record<string, any> = {
@@ -25,6 +25,7 @@ const MAP: Record<string, any> = {
   panel: PanelLeft, save: Save, loader: Loader2, play: PlayCircle, quote: Quote, hash: Hash, tag: Tag, inbox: Inbox,
   'file-plus': FilePlus2, 'calendar-days': CalendarDays, 'square-pen': SquarePen, monitor: MonitorSmartphone, wifi: Wifi, moon: Moon, sun: Sun, pause: Pause,
   contrast: Contrast, dot: CircleDot, 'hand-coins': HandCoins, 'package-open': PackageOpen, 'user-round': CircleUserRound,
+  unlock: LockOpen, 'package-search': PackageSearch,
 };
 
 export default function Icon({ name, className = 'h-5 w-5', strokeWidth = 1.75 }: { name?: string | null; className?: string; strokeWidth?: number }) {

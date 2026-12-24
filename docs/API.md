@@ -4,6 +4,14 @@ Semua endpoint mengembalikan JSON (kecuali sitemap XML) dan mendukung CORS. Aute
 
 | Method & Path | Auth | Fungsi |
 |---|---|---|
+
+> **v5.1 — API digabung menjadi 6 fungsi serverless** (kuota Vercel Hobby ≤ 12 aman). Jalur lama (`/api/me`, `/api/users`, dst.) tetap melayani lewat pemetaan otomatis di `src/lib/api.ts` dan rewrite `vercel.json`; tabel di bawah memakai **format baru**:
+>
+> - `GET/POST /api/core?op=me|notifications|cases|reviews|search|sitemap|stats|osis|analytics|login|state`
+> - `POST /api/core?op=login` → `{email, password}` dengan **kunci otomatis 5x salah sampai besok**; `{action:'unlock', email}` (admin) mereset kunci.
+> - `GET /api/core?op=state` → sidik-jari perubahan untuk real-time (tanpa PII).
+> - `/api/admin?resource=__users` → manajemen pengguna/role (sebelumnya `/api/users`).
+> - `api/content.js`, `api/portal.js`, `api/public-forms.js`, `api/upload.js` tetap berdiri sendiri.
 | `GET /api/me` | opsional | Profil, role, izin, jumlah notifikasi belum dibaca |
 | `POST /api/me` | ya | `{action:'login'|'logout'}` → audit |
 | `GET /api/content?resource=…` | publik | `home`, `pages`, `news`, `news_categories`, `announcements`, `banners`, `hero_slides`, `videos`, `posters`, `library_stats`, `osis`, `agendas`, `faqs`, `services`, `links`, `documents`, `livestreams`, `public_information`, `navigation_menus`, `teachers`, `facilities`, `programs`, `achievements`, `partners`, `galleries`, `books`, `book_categories`, `work_categories`, `student_works`, `guestbook`, `site_settings` |
