@@ -1,6 +1,7 @@
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ButtonHTMLAttributes, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from './Icon';
+import ImageCropDialog from './ImageCropDialog';
 import { uploadFile } from '../lib/api';
 
 export function cn(...parts: (string | false | null | undefined)[]) {
@@ -436,10 +437,9 @@ export function StatCard({ label, value, icon, hint, tone = 'navy' }: { label: s
 export function UploadButton({ folder = 'umum', scope = 'public', accept = 'image/*,application/pdf', label = 'Unggah Berkas', onUploaded, variant = 'outline', size = 'sm', className, aspect, maxDim }: { folder?: string; scope?: 'public' | 'form' | 'private'; accept?: string; label?: string; onUploaded: (url: string, meta: { path: string; name: string; size: number; url: string | null }) => void; variant?: string; size?: string; className?: string; aspect?: number; maxDim?: number }) {
   const ref = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
+  const [cropFile, setCropFile] = useState<File | null>(null);
   const toast = useToast();
-  const handle = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const doUpload = async (file: File) => {
     setBusy(true);
     try {
       const res = await uploadFile(file, { folder, scope, aspect, maxDim });
@@ -449,8 +449,17 @@ export function UploadButton({ folder = 'umum', scope = 'public', accept = 'imag
       toast.error(err?.message || 'Gagal mengunggah berkas.');
     } finally {
       setBusy(false);
-      if (ref.current) ref.current.value = '';
     }
+  };
+  const handle = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (ref.current) ref.current.value = '';
+    if (!file) return;
+    // Gambar dengan rasio bidang: buka dialog POTONG MANUAL dulu (v5.2) —
+    // admin bisa geser/zoom/putar, atau memilih "unggah tanpa potong".
+    const cropable = !!aspect && file.type.startsWith('image/') && file.type !== 'image/svg+xml' && file.type !== 'image/gif';
+    if (cropable) setCropFile(file);
+    else await doUpload(file);
   };
   return (
     <>
@@ -458,6 +467,22 @@ export function UploadButton({ folder = 'umum', scope = 'public', accept = 'imag
       <Button type="button" variant={variant} size={size} loading={busy} onClick={() => ref.current?.click()} className={className}>
         <Icon name="upload" className="h-4 w-4" /> {label}
       </Button>
+      {cropFile && aspect && (
+        <ImageCropDialog
+          file={cropFile}
+          aspect={aspect}
+          maxDim={maxDim}
+          onCancel={() => setCropFile(null)}
+          onConfirm={(f) => {
+            setCropFile(null);
+            void doUpload(f);
+          }}
+          onSkip={(f) => {
+            setCropFile(null);
+            void doUpload(f);
+          }}
+        />
+      )}
     </>
   );
 }

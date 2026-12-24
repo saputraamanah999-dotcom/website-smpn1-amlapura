@@ -21,7 +21,7 @@ const SECTIONS: Section[] = [
       { n: 1, title: 'Buka Konten → Beranda (Section & Banner)', text: ['Aktifkan atau nonaktifkan tiap bagian beranda dengan sakelar “Tampil/Sembunyi”.', 'Ubah judul bagian dan jumlah kartu, lalu tekan “Simpan Section Beranda”. Perubahan langsung tampil di situs.'], image: '/guide/home-settings.jpg', to: '/admin/cms/home' },
       { n: 2, title: 'Atur menu Layanan Cepat', text: ['Delapan tombol layanan cepat (SPMB, Kalender, Perpustakaan, dst.) dapat diubah label, ikon, dan tautannya.', 'Tautan eksternal (mis. Dapodik) ditandai centang “Eksternal”.'], image: '/guide/home-settings.jpg' },
       { n: 3, title: 'Atur banner SPMB', text: ['Isi judul, deskripsi, tahun ajaran, gambar, dan tombol.', 'Gambar banner tampil utuh selebar layar di atas kartu SPMB — tidak lagi menjadi latar di belakang teks.'], image: '/guide/home-settings.jpg' },
-      { n: 4, title: 'Kelola Slider Beranda', text: ['Tambah, ubah, urutkan, dan terbitkan slide hero (judul, subjudul, foto 16:9, tombol).', 'Tanpa foto, slide memakai latar biru dengan ornamen candi bentar.'], image: '/guide/hero-slides.jpg', to: '/admin/cms/hero-slides' },
+      { n: 4, title: 'Kelola Slider Beranda', text: ['Tambah, ubah, urutkan, dan terbitkan slide hero (judul, subjudul, foto 16:9, tombol).', 'Tanpa foto, slide memakai latar biru dengan pola geometris halus.'], image: '/guide/hero-slides.jpg', to: '/admin/cms/hero-slides' },
     ],
   },
   {

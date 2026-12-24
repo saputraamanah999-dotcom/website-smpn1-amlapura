@@ -1,6 +1,7 @@
 # SMP Negeri 1 Amlapura — n1amlapura.my.id
 User-agent: *
 Allow: /
+Allow: /api/sitemap
 Disallow: /admin
 Disallow: /portal
 Disallow: /login

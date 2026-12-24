@@ -90,6 +90,8 @@ function HeroSlider({ slides, settings, teachers = [] }: { slides: any[]; settin
   const bgPhoto = (settings.hero_bg_image || '').trim();
   const bgOpacity = Math.min(100, Math.max(0, Number(settings.hero_bg_opacity ?? 45) || 0)) / 100;
   const ornamentOpacity = Math.min(100, Math.max(0, Number(settings.hero_ornamen_opacity ?? 40) || 0)) / 100;
+  const heroWarna1 = (settings.hero_warna_1 || '').trim() || '#0A2038';
+  const heroWarna2 = (settings.hero_warna_2 || '').trim() || '#1A4A78';
   const hasPhoto = !!(bgPhoto || s.image_url);
 
   return (
@@ -111,9 +113,9 @@ function HeroSlider({ slides, settings, teachers = [] }: { slides: any[]; settin
     >
       {/* Latar belakang full-bleed: foto yang diunggah admin (atau watermark logo
           transparan) menutupi seluruh hero, dengan opasitas yang bisa diatur
-          sampai 100%. Garis candi juga full-bleed, bukan hanya di sisi kanan. */}
+          sampai 100%. Pola halus juga full-bleed, bukan hanya di sisi kanan. */}
       <div className="absolute inset-0 overflow-hidden" aria-hidden="true">
-        <div className="absolute inset-0 bg-[radial-gradient(900px_460px_at_86%_-10%,rgba(232,185,35,0.26),transparent_62%),linear-gradient(118deg,#0A2038_0%,#12355B_48%,#1A4A78_100%)]" />
+        <div className="absolute inset-0" style={{ background: `radial-gradient(900px 460px at 86% -10%, rgba(232,185,35,0.26), transparent 62%), linear-gradient(118deg, ${heroWarna1} 0%, ${heroWarna2} 100%)` }} />
         {bgPhoto ? (
           <img src={bgPhoto} alt="" className="absolute inset-0 h-full w-full object-cover" style={{ opacity: bgOpacity }} loading="eager" />
         ) : (
@@ -127,9 +129,6 @@ function HeroSlider({ slides, settings, teachers = [] }: { slides: any[]; settin
       <div className="absolute inset-0" style={{ background: hasPhoto
         ? 'linear-gradient(100deg, rgba(10,32,56,0.84) 0%, rgba(18,53,91,0.48) 46%, rgba(10,32,56,0.34) 100%)'
         : 'linear-gradient(100deg, rgba(10,32,56,0.94) 0%, rgba(18,53,91,0.78) 46%, rgba(26,74,120,0.34) 100%)' }} />
-      {!hasPhoto && (
-        <div className="absolute inset-0 opacity-50" style={{ background: `linear-gradient(118deg, ${settings.hero_warna_1 || '#0A2038'}, ${settings.hero_warna_2 || '#1A4A78'})` }} aria-hidden="true" />
-      )}
 
       <div className="container-school relative flex flex-1 items-center py-12 pb-28 sm:py-16 md:pb-16">
         <div className="grid w-full gap-10 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">

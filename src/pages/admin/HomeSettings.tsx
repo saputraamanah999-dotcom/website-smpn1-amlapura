@@ -20,6 +20,13 @@ const DEFAULT_SECTIONS: Section[] = [
   'partners', 'faq', 'reviews', 'contact',
 ].map((key) => ({ key, enabled: true, title: '', limit: key === 'reviews' ? 3 : 8 }));
 const ICONS = ['clipboard-list', 'calendar', 'library', 'megaphone', 'download', 'message-square-warning', 'file-text', 'database', 'book-open', 'users', 'image', 'link', 'info', 'phone', 'mail', 'search', 'graduation-cap', 'trophy'];
+const HERO_PRESETS = [
+  { label: 'Navy klasik', a: '#0A2038', b: '#1A4A78' },
+  { label: 'Laut Karangasem', a: '#06283D', b: '#13678A' },
+  { label: 'Hijau sekolah', a: '#0B3B34', b: '#12655A' },
+  { label: 'Indigo malam', a: '#1E1B4B', b: '#4338CA' },
+  { label: 'Maroon muse', a: '#3D0C22', b: '#7A1F43' },
+];
 
 type Section = { key: string; enabled: boolean; title: string; limit: number };
 type QuickLink = { label: string; desc: string; icon: string; url: string; external?: boolean };
@@ -64,7 +71,7 @@ export default function HomeSettings() {
       ['cta_blok_aktif', 'cta_blok_judul', 'cta_blok_deskripsi', 'cta_blok_foto', 'cta_blok_label'].forEach((k) => { c[k] = byKey[k]?.value ?? ''; });
       setCta(c);
       const h: Record<string, string> = {};
-      ['hero_bg_image', 'hero_bg_opacity', 'hero_ornamen_opacity'].forEach((k) => { h[k] = byKey[k]?.value ?? ''; });
+      ['hero_bg_image', 'hero_bg_opacity', 'hero_ornamen_opacity', 'hero_warna_1', 'hero_warna_2'].forEach((k) => { h[k] = byKey[k]?.value ?? ''; });
       setHero(h);
     }, 0);
     return () => clearTimeout(t);
@@ -111,7 +118,7 @@ export default function HomeSettings() {
         <ErrorState message={error} onRetry={reload} />
       ) : (
         <>
-          {/* Latar hero: foto full-bleed + opasitas logo/foto + opasitas garis candi */}
+          {/* Latar hero: foto ATAU warna (pilihan admin) + opasitas foto/pola */}
           <Card className="p-6">
             <SectionHeading
               eyebrow="Tampilan"
@@ -150,7 +157,7 @@ export default function HomeSettings() {
                   />
                   <div className="mt-1 flex justify-between text-[10.5px] text-muted"><span>0 (tidak terlihat)</span><span>100 (penuh)</span></div>
                 </Field>
-                <Field label={`Opasitas garis candi: ${hero.hero_ornamen_opacity || 0}%`}>
+                <Field label={`Opasitas pola halus: ${hero.hero_ornamen_opacity || 0}%`}>
                   <input
                     type="range"
                     min={0}
@@ -158,21 +165,47 @@ export default function HomeSettings() {
                     step={1}
                     value={Number(hero.hero_ornamen_opacity || 0)}
                     onChange={(e) => setHero((h) => ({ ...h, hero_ornamen_opacity: e.target.value }))}
-                    aria-label="Opasitas garis candi"
+                    aria-label="Opasitas pola halus"
                     className="w-full accent-[#1F6FB2]"
                   />
-                  <div className="mt-1 flex justify-between text-[10.5px] text-muted"><span>0 (tanpa garis)</span><span>100 (penuh)</span></div>
+                  <div className="mt-1 flex justify-between text-[10.5px] text-muted"><span>0 (polos)</span><span>100 (penuh)</span></div>
+                </Field>
+                <Field label="Warna dasar hero" hint="Terlihat di belakang foto/pola dan menjadi latar utama saat foto belum diunggah. Klik kotak warna untuk memilih, atau pakai preset.">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                      <input type="color" value={hero.hero_warna_1 || '#0A2038'} onChange={(e) => setHero((h) => ({ ...h, hero_warna_1: e.target.value }))} aria-label="Warna utama hero" className="h-11 w-14 cursor-pointer rounded-xl border border-line bg-white p-1" />
+                      Utama
+                    </label>
+                    <label className="flex items-center gap-2 text-xs font-semibold text-slate-600">
+                      <input type="color" value={hero.hero_warna_2 || '#1A4A78'} onChange={(e) => setHero((h) => ({ ...h, hero_warna_2: e.target.value }))} aria-label="Warna kedua hero" className="h-11 w-14 cursor-pointer rounded-xl border border-line bg-white p-1" />
+                      Kedua
+                    </label>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {HERO_PRESETS.map((p) => (
+                        <button
+                          key={p.label}
+                          type="button"
+                          onClick={() => setHero((h) => ({ ...h, hero_warna_1: p.a, hero_warna_2: p.b }))}
+                          title={`Preset: ${p.label}`}
+                          aria-label={`Preset warna ${p.label}`}
+                          className="h-8 w-12 rounded-lg border border-line bg-white p-0.5"
+                        >
+                          <span className="block h-full w-full rounded-md" style={{ background: `linear-gradient(118deg, ${p.a}, ${p.b})` }} />
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                 </Field>
                 <Button
                   loading={saving === 'hero'}
                   onClick={async () => {
-                    if (!byKey.hero_bg_image || !byKey.hero_bg_opacity || !byKey.hero_ornamen_opacity) {
-                      toast.error('Pengaturan latar hero belum ada di database. Jalankan supabase/migrasi_v6.sql terlebih dahulu.');
+                    if (!byKey.hero_bg_image || !byKey.hero_bg_opacity || !byKey.hero_ornamen_opacity || !byKey.hero_warna_1 || !byKey.hero_warna_2) {
+                      toast.error('Pengaturan latar hero belum lengkap di database. Jalankan supabase/migrasi_v8.sql terlebih dahulu.');
                       return;
                     }
                     setSaving('hero');
                     try {
-                      for (const k of ['hero_bg_image', 'hero_bg_opacity', 'hero_ornamen_opacity']) {
+                      for (const k of ['hero_bg_image', 'hero_bg_opacity', 'hero_ornamen_opacity', 'hero_warna_1', 'hero_warna_2']) {
                         const row = byKey[k];
                         if (!row) continue;
                         const v = hero[k] ?? '';
@@ -190,7 +223,7 @@ export default function HomeSettings() {
                   <Icon name="save" className="h-4 w-4" /> Simpan Latar Hero
                 </Button>
               </div>
-              <div className="relative min-h-[250px] overflow-hidden rounded-3xl border border-line bg-navy">
+              <div className="relative min-h-[250px] overflow-hidden rounded-3xl border border-line" style={{ background: `linear-gradient(118deg, ${hero.hero_warna_1 || '#0A2038'}, ${hero.hero_warna_2 || '#1A4A78'})` }}>
                 {hero.hero_bg_image ? (
                   <img src={hero.hero_bg_image} alt="" className="absolute inset-0 h-full w-full object-cover" style={{ opacity: Number(hero.hero_bg_opacity || 0) / 100 }} />
                 ) : (
