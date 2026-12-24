@@ -10,14 +10,6 @@ import { useAuth } from '../../contexts/AuthContext';
 import supabase from '../../lib/supabase';
 import { get, post } from '../../lib/api';
 
-const DEMO_ACCOUNTS = [
-  { role: 'Super Admin', email: 'superadmin@demo.amlapura.sch.id', password: 'Admin123!' },
-  { role: 'Editor / Redaksi', email: 'editor@demo.amlapura.sch.id', password: 'Editor123!' },
-  { role: 'Guru', email: 'guru@demo.amlapura.sch.id', password: 'Guru123!' },
-  { role: 'Siswa', email: 'siswa@demo.amlapura.sch.id', password: 'Siswa123!' },
-  { role: 'Orang Tua / Wali', email: 'wali@demo.amlapura.sch.id', password: 'Wali123!' },
-];
-
 function AuthShell({ children, title, subtitle }: { children: React.ReactNode; title: string; subtitle: string }) {
   const { settings } = useSite();
   return (
@@ -169,22 +161,10 @@ export function Login() {
 
         <p className="mt-4 text-center text-[11.5px] leading-relaxed text-muted">Masuk hanya dengan akun yang dibuat admin sekolah. Login Google tidak tersedia.</p>
 
-        <details className="mt-6 rounded-2xl border border-gold/30 bg-gold/10 px-4 py-3 text-[13px] text-[#6b5318]">
-          <summary className="cursor-pointer font-semibold">Akun demo untuk pengujian (hapus sebelum produksi)</summary>
-          <ul className="mt-3 space-y-2">
-            {DEMO_ACCOUNTS.map((a) => (
-              <li key={a.email} className="flex flex-col gap-1 rounded-xl bg-white/70 px-3 py-2 sm:flex-row sm:items-center sm:justify-between">
-                <span className="min-w-0"><span className="font-semibold text-navy">{a.role}</span><span className="block break-all text-[11.5px] text-slate-600 sm:inline sm:break-normal sm:pl-2">{a.email}</span></span>
-                <button type="button" onClick={() => { setEmail(a.email); setPassword(a.password); }} className="self-start rounded-lg border border-line bg-white px-2.5 py-1 text-[11.5px] font-semibold text-academic hover:bg-softblue sm:self-auto">Isi otomatis</button>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-2 text-[11.5px] leading-relaxed">Kata sandi demo: Admin123! · Editor123! · Guru123! · Siswa123! · Wali123!</p>
-          <p className="mt-2 rounded-xl border border-amber-200 bg-amber-50 p-2.5 text-[11.5px] leading-relaxed text-amber-900">
-            Akun demo hanya aktif setelah <code className="rounded bg-white px-1">supabase/akun_admin.sql</code> dijalankan di SQL Editor Supabase.
-            Jika muncul “Email atau kata sandi salah”, akun belum dibuat — jalankan file tersebut lalu muat ulang halaman.
-          </p>
-        </details>
+        <p className="mt-4 rounded-2xl border border-line bg-mist/60 px-4 py-3 text-[11.5px] leading-relaxed text-muted">
+          Mode produksi: tidak ada akun demo. Hanya akun resmi yang dibuat admin sekolah (Admin Control Center → Pengguna) yang dapat masuk.
+          Setelah 5 kali sandi salah, akun terkunci sampai besok dan dapat dibuka kembali oleh admin.
+        </p>
       </AuthShell>
     </>
   );

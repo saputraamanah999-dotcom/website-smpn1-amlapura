@@ -65,7 +65,7 @@ export default async function handler(req, res) {
         const [settings, bannerRes, newsRes, featuredRes, agendaRes, galRes, progRes, faqRes, pagesRes, worksRes, booksRes, counts, slidesRes, videosRes, postersRes, facRes, achRes, teachRes, partRes, docRes] = await Promise.all([
           settingsMap(),
           supabase.from('announcements').select('id,title,body,priority,cta_label,cta_url,category').eq('status', 'published').eq('is_banner', true).or(`start_date.is.null,start_date.lte.${nowIso()}`).or(`end_date.is.null,end_date.gte.${nowIso()}`).order('created_at', { ascending: false }).limit(3),
-          supabase.from('news').select('id,title,slug,excerpt,cover_url,published_at,reading_time,is_placeholder,views,news_categories(name,slug,color)').or(PUBLISHED_NEWS()).order('published_at', { ascending: false }).limit(8),
+          supabase.from('news').select('id,title,slug,excerpt,cover_url,published_at,reading_time,is_placeholder,views,likes,news_categories(name,slug,color)').or(PUBLISHED_NEWS()).order('published_at', { ascending: false }).limit(8),
           supabase.from('news').select('id,title,slug,excerpt,cover_url,published_at,news_categories(name,slug)').or(PUBLISHED_NEWS()).eq('is_featured', true).order('published_at', { ascending: false }).limit(6),
           supabase.from('agendas').select('id,title,slug,start_at,end_at,location,category').eq('is_published', true).gte('start_at', new Date(Date.now() - 86400000).toISOString()).order('start_at', { ascending: true }).limit(4),
           supabase.from('galleries').select('id,title,slug,cover_url,category,event_date,description').eq('is_published', true).order('sort_order', { ascending: true }).limit(10),
@@ -170,7 +170,7 @@ export default async function handler(req, res) {
           filters.push(['category_id', cat.id]);
         }
         if (req.query.featured === '1') filters.push(['is_featured', true]);
-        const out = await paged('news', { select: 'id,title,slug,excerpt,cover_url,published_at,reading_time,is_placeholder,views,is_featured,news_categories(name,slug,color)', page, limit, order: req.query.sort === 'views' ? 'views' : 'published_at', search, searchCols: ['title', 'excerpt', 'tags'], filters, orExpr: PUBLISHED_NEWS() });
+        const out = await paged('news', { select: 'id,title,slug,excerpt,cover_url,published_at,reading_time,is_placeholder,views,likes,is_featured,news_categories(name,slug,color)', page, limit, order: req.query.sort === 'views' ? 'views' : 'published_at', search, searchCols: ['title', 'excerpt', 'tags'], filters, orExpr: PUBLISHED_NEWS() });
         return res.status(200).json(out);
       }
 

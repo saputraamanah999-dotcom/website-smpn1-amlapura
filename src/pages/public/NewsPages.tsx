@@ -6,6 +6,7 @@ import RichText from '../../components/RichText';
 import { Badge, Button, Card, EmptyState, ErrorState, Input, LinkButton, Notice, PageHero, Pagination, Skeleton, cn, useToast } from '../../components/ui';
 import { useFetch, useDebounced } from '../../lib/hooks';
 import { fmtDate, stripHtml } from '../../lib/format';
+import { post } from '../../lib/api';
 import { track } from '../../lib/analytics';
 
 export function News() {
@@ -79,10 +80,16 @@ export function News() {
                         </div>
                       </div>
                       <div className="p-5">
-                        <p className="text-xs font-medium text-muted">{fmtDate(n.published_at)} · {n.reading_time || 2} menit baca</p>
+                        <p className="text-xs font-medium text-muted">{n.author_name ? <><Icon name="user" className="mr-1 inline h-3.5 w-3.5" />{n.author_name} · </> : null}{fmtDate(n.published_at)} · {n.reading_time || 2} menit baca</p>
                         <h2 className="mt-2 line-clamp-2 text-[17px] font-bold leading-snug text-navy group-hover:text-academic">{n.title}</h2>
                         <p className="mt-2 line-clamp-3 text-[13.5px] leading-relaxed text-slate-600">{n.excerpt}</p>
-                        <span className="mt-4 inline-flex items-center gap-1.5 text-[13px] font-semibold text-academic">Baca selengkapnya <Icon name="arrow-right" className="h-4 w-4 transition-transform group-hover:translate-x-0.5" /></span>
+                        <div className="mt-4 flex items-center justify-between">
+                          <span className="inline-flex items-center gap-1.5 text-[13px] font-semibold text-academic">Baca selengkapnya <Icon name="arrow-right" className="h-4 w-4 transition-transform group-hover:translate-x-0.5" /></span>
+                          <span className="flex items-center gap-3 text-xs font-medium text-muted">
+                            <span className="inline-flex items-center gap-1" title="Dibaca"><Icon name="eye" className="h-3.5 w-3.5" /> {n.views || 0}</span>
+                            <span className="inline-flex items-center gap-1" title="Disukai"><Icon name="heart" className="h-3.5 w-3.5 text-rose-500" /> {n.likes || 0}</span>
+                          </span>
+                        </div>
                       </div>
                     </Link>
                   ))}
@@ -147,10 +154,37 @@ export function NewsDetail() {
   const { slug } = useParams();
   const toast = useToast();
   const { data, loading, error, reload } = useFetch<any>(slug ? `/api/content?resource=news&slug=${encodeURIComponent(slug)}` : null, [slug]);
+  const [likes, setLikes] = useState(0);
+  const [liked, setLiked] = useState(false);
+  const [likeBusy, setLikeBusy] = useState(false);
 
   useEffect(() => {
     if (data?.data?.id) track('news_view', { meta: { id: data.data.id } });
   }, [data?.data?.id]);
+
+  // Suaka per berita per perangkat — tercatat di localStorage.
+  useEffect(() => {
+    const item = data?.data;
+    if (!item?.id) return;
+    setLikes(item.likes || 0);
+    try {
+      setLiked(localStorage.getItem(`smpn1_news_liked_${item.id}`) === '1');
+    } catch { /* penyimpanan tak tersedia */ }
+  }, [data?.data?.id]);
+
+  const likeNow = async () => {
+    const item = data?.data;
+    if (!item?.id || liked || likeBusy) return;
+    setLikeBusy(true);
+    setLikes((v) => v + 1);
+    setLiked(true);
+    try { localStorage.setItem(`smpn1_news_liked_${item.id}`, '1'); } catch { /* abaikan */ }
+    try {
+      const r: any = await post('/api/core?op=news_like', { id: item.id }, { auth: false });
+      if (typeof r?.likes === 'number') setLikes(r.likes);
+    } catch { /* biarkan angka optimistis; server tetap mencatat bila berhasil */ }
+    finally { setLikeBusy(false); }
+  };
 
   if (loading) {
     return (
@@ -214,6 +248,7 @@ export function NewsDetail() {
           <span className="inline-flex items-center gap-1.5"><Icon name="user" className="h-4 w-4" /> {n.author_name || 'Redaksi Sekolah'}</span>
           <span className="inline-flex items-center gap-1.5"><Icon name="clock" className="h-4 w-4" /> {n.reading_time || 2} menit baca</span>
           <span className="inline-flex items-center gap-1.5"><Icon name="eye" className="h-4 w-4" /> {n.views || 0} kali dibaca</span>
+          <span className="inline-flex items-center gap-1.5"><Icon name="heart" className="h-4 w-4" /> {likes} suka</span>
         </div>
       </PageHero>
 
@@ -247,6 +282,18 @@ export function NewsDetail() {
                   {n.source && <p className="mt-0.5">Sumber: {n.source}</p>}
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={likeNow}
+                    disabled={liked || likeBusy}
+                    aria-pressed={liked}
+                    className={cn(
+                      'inline-flex min-h-11 items-center gap-1.5 rounded-xl px-4 text-[13px] font-semibold transition-colors',
+                      liked ? 'bg-rose-600 text-white shadow-sm' : 'border border-line bg-white text-navy hover:bg-rose-50 hover:text-rose-600',
+                    )}
+                  >
+                    <Icon name="heart" className={cn('h-4 w-4', liked && 'fill-current')} /> {likes} suka{liked ? ' — terima kasih!' : ''}
+                  </button>
                   <span className="text-xs font-semibold text-muted">Bagikan:</span>
                   <a href={`https://wa.me/?text=${encodeURIComponent(`${n.title} ${shareUrl}`)}`} target="_blank" rel="noreferrer" className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-navy hover:bg-softblue">WhatsApp</a>
                   <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`} target="_blank" rel="noreferrer" className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-navy hover:bg-softblue">Facebook</a>

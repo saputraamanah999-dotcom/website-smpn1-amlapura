@@ -274,6 +274,46 @@ export const reviews = async function handler(req, res) {
   }
 }
 
+/* ================= news_like ================= */
+/**
+ * Suka berita: tambah 1 ke news.likes secara atomik. Tanpa login — guard
+ * rate-limit per IP di core sudah membatasi penyalahgunaan; UI membatasi
+ * 1 suka per berita per perangkat (localStorage). Mencoba RPC atomik dulu;
+ * bila fungsi SQL belum ada (migrasi v9 belum dijalankan), pakai baca+tulis.
+ */
+export const news_like = async function handler(req, res) {
+  setCors(res);
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  if (req.method !== 'POST') return fail(res, 405, 'Metode tidak didukung.');
+  try {
+    const b = req.body || {};
+    const id = Number(b.id);
+    if (!Number.isFinite(id) || id < 1) return fail(res, 400, 'ID berita tidak valid.');
+    const ip = getIp(req);
+    if (!rateLimit(`newslike:${ip}`, 20)) return fail(res, 429, 'Terlalu sering. Coba lagi sebentar.');
+
+    // 1) Jalur atomik lewat fungsi SQL (dibuat di migrasi_v9.sql)
+    try {
+      const { data, error } = await supabase.rpc('news_like', { p_id: id });
+      if (!error && data !== null && data !== undefined) {
+        const likes = typeof data === 'number' ? data : Number(data?.likes ?? 0);
+        return res.status(200).json({ ok: true, likes });
+      }
+    } catch { /* fallback di bawah */ }
+
+    // 2) Fallback: baca lalu tulis (non-atomik, cukup untuk skala sekolah)
+    const { data: cur, error: curErr } = await supabase.from('news').select('id,likes').eq('id', id).eq('status', 'published').maybeSingle();
+    if (curErr || !cur) return fail(res, 404, 'Berita tidak ditemukan.');
+    const likes = (cur.likes || 0) + 1;
+    const { error } = await supabase.from('news').update({ likes }).eq('id', id);
+    if (error) throw error;
+    return res.status(200).json({ ok: true, likes });
+  } catch (err) {
+    console.error('news_like API:', err);
+    return fail(res, 500, 'Terjadi kesalahan pada server.');
+  }
+};
+
 /* ================= search ================= */
 export const search = async function handler(req, res) {
   setCors(res);

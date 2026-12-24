@@ -13,9 +13,10 @@ type Banner = any;
 const TYPES = [
   { key: '', label: 'Semua' }, { key: 'banner', label: 'Banner Atas' }, { key: 'popup', label: 'Popup' },
   { key: 'ticker', label: 'Ticker' }, { key: 'alert', label: 'Alert Bar' }, { key: 'card', label: 'Kartu Melayang' },
+  { key: 'floating_banner', label: 'Banner Melayang Foto' },
 ];
-const TYPE_LABEL: Record<string, string> = { banner: 'Banner Atas', popup: 'Popup', ticker: 'Ticker', alert: 'Alert Bar', card: 'Kartu Melayang' };
-const TYPE_ICON: Record<string, string> = { banner: 'megaphone', popup: 'square-pen', ticker: 'radio', alert: 'warning', card: 'layers' };
+const TYPE_LABEL: Record<string, string> = { banner: 'Banner Atas', popup: 'Popup', ticker: 'Ticker', alert: 'Alert Bar', card: 'Kartu Melayang', floating_banner: 'Banner Melayang Foto' };
+const TYPE_ICON: Record<string, string> = { banner: 'megaphone', popup: 'square-pen', ticker: 'radio', alert: 'warning', card: 'layers', floating_banner: 'image' };
 const COLOR_LABEL: Record<string, string> = { navy: 'Navy (identitas)', gold: 'Emas (hangat)', teal: 'Teal (info)', red: 'Merah (darurat)' };
 const DEVICE_LABEL: Record<string, string> = { all: 'Semua perangkat', mobile: 'Ponsel saja', tablet: 'Tablet saja', desktop: 'Desktop saja' };
 const FREQ_LABEL: Record<string, string> = { session: 'Sekali per sesi', day: 'Sekali per hari', always: 'Selalu tampil' };
@@ -97,8 +98,32 @@ function BannerPreview({ b, device }: { b: Banner; device: 'mobile' | 'desktop' 
             <div className="p-3"><p className="line-clamp-2 text-[12.5px] text-slate-600">{String(b.body || '').replace(/<[^>]*>/g, ' ').slice(0, 120) || 'Isi kartu pengumuman…'}</p>{b.cta_url && <span className={cn('mt-2 inline-flex min-h-9 items-center gap-1.5 rounded-xl px-3 text-[12px] font-semibold', pal.btn)}>{b.cta_label || 'Selengkapnya'} <Icon name="arrow-right" className="h-3.5 w-3.5" /></span>}</div>
           </div>
         )}
+
+        {type === 'floating_banner' && (
+          <div className="relative mx-3 mb-4 overflow-hidden rounded-2xl border border-line shadow-[var(--shadow-card)]">
+            {b.image_url ? (
+              <>
+                <img src={b.image_url} alt={b.alt_text || ''} className="h-40 w-full object-cover" />
+                <div className="absolute inset-0 bg-gradient-to-t from-navy-deep/85 via-navy-deep/15 to-transparent" />
+                <Icon name="x" className="absolute right-2 top-2 h-3.5 w-3.5 rounded-full bg-white/90 p-1 text-navy" />
+                <div className="absolute inset-x-0 bottom-0 flex items-end gap-2 p-3">
+                  <span className="rounded-full border border-white/20 bg-white/15 px-2 py-0.5 text-[9px] font-bold uppercase tracking-wider text-white">Info</span>
+                  <span className="min-w-0 flex-1 text-right text-[12px] font-bold leading-snug text-white">{b.title || 'Judul singkat (opsional)'}</span>
+                </div>
+              </>
+            ) : (
+              <div className="flex h-32 items-center justify-center gap-2 bg-mist text-[12px] font-semibold text-muted"><Icon name="image" className="h-4 w-4" /> Unggah foto untuk banner melayang</div>
+            )}
+            {(b.body || b.cta_url) && (
+              <div className="space-y-1.5 p-3">
+                {b.body && <p className="line-clamp-2 text-[12px] text-slate-600">{String(b.body).replace(/<[^>]*>/g, ' ').slice(0, 120)}</p>}
+                {b.cta_url && <span className="inline-flex min-h-9 w-full items-center justify-center gap-1.5 rounded-xl bg-navy px-3 text-[12px] font-semibold text-white">{b.cta_label || 'Selengkapnya'} <Icon name="arrow-right" className="h-3.5 w-3.5" /></span>}
+              </div>
+            )}
+          </div>
+        )}
       </div>
-      <p className="mt-2 text-center text-[11.5px] text-muted">Pratinjau {device === 'mobile' ? 'ponsel (375 px)' : 'desktop'} — {type === 'popup' ? 'komponen yang sama dengan popup asli di situs' : 'tampilan mengikuti lebar layar pengunjung'}.</p>
+      <p className="mt-2 text-center text-[11.5px] text-muted">Pratinjau {device === 'mobile' ? 'ponsel (375 px)' : 'desktop'} — {type === 'popup' ? 'komponen yang sama dengan popup asli di situs' : type === 'floating_banner' ? 'banner foto melayang: ponsel di atas navigasi bawah, desktop kanan-bawah' : 'tampilan mengikuti lebar layar pengunjung'}.</p>
     </div>
   );
 }
@@ -148,8 +173,17 @@ export default function AnnouncementManager() {
     setEditing({ mode: 'edit', row: b });
   };
 
+  // Judul efektif: banner melayang foto boleh tanpa judul — alt text (atau
+  // label bawaan) dipakai sebagai nama internal karena kolom DB wajib terisi.
+  const effTitle = (s: string) => {
+    const t = s.trim();
+    if (t) return t;
+    if (form.display_type === 'floating_banner' && form.image_url) return (form.alt_text || '').trim() || 'Pengumuman Sekolah';
+    return '';
+  };
+
   const payload = () => ({
-    resource: 'banners', title: form.title.trim(), body: form.body, display_type: form.display_type, category: form.category, priority: form.priority,
+    resource: 'banners', title: effTitle(form.title), body: form.body, display_type: form.display_type, category: form.category, priority: form.priority,
     image_url: form.image_url || null, alt_text: form.alt_text || null, cta_label: form.cta_label || null, cta_url: form.cta_url || null, color: form.color,
     device_target: form.device_target, page_target: form.page_target.trim() || 'all', frequency: form.frequency, target_audience: form.target_audience,
     start_date: form.start_date ? new Date(form.start_date).toISOString() : null, end_date: form.end_date ? new Date(form.end_date).toISOString() : null,
@@ -157,7 +191,8 @@ export default function AnnouncementManager() {
   });
 
   const save = async () => {
-    if (!form.title.trim()) return setFormError('Judul wajib diisi.');
+    if (!effTitle(form.title)) return setFormError('Judul wajib diisi.');
+    if (form.display_type === 'floating_banner' && !form.image_url) return setFormError('Banner Melayang Foto wajib memiliki gambar. Unggah foto terlebih dahulu.');
     if (form.cta_url && !/^(\/|https?:\/\/)/.test(form.cta_url.trim())) return setFormError('URL CTA harus diawali "/" (internal) atau https:// (eksternal).');
     if (form.page_target && form.page_target !== 'all' && !form.page_target.startsWith('/')) return setFormError('Target halaman harus "all" atau diawali "/" (mis. / atau /spmb).');
     if (form.start_date && form.end_date && new Date(form.end_date) <= new Date(form.start_date)) return setFormError('Tanggal berakhir harus setelah tanggal mulai.');
@@ -210,10 +245,11 @@ export default function AnnouncementManager() {
       <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-navy">Announcement Manager</h1>
-          <p className="mt-1 max-w-3xl text-sm text-muted">Kelola popup, banner atas, ticker, alert bar, dan kartu melayang dalam satu tempat: target perangkat, target halaman, jadwal tayang, warna, frekuensi, dan aturan dismiss. Popup tidak pernah tampil beruntun dan menghormati pilihan “jangan tampilkan lagi”.</p>
+          <p className="mt-1 max-w-3xl text-sm text-muted">Kelola popup, banner atas, ticker, alert bar, kartu melayang, dan banner melayang foto dalam satu tempat: target perangkat, target halaman, jadwal tayang, warna, frekuensi, dan aturan dismiss. Popup tidak pernah tampil beruntun dan menghormati pilihan “jangan tampilkan lagi”.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <Button variant="outline" size="sm" onClick={() => setTick((t) => t + 1)}><Icon name="refresh" className="h-4 w-4" /> Muat ulang</Button>
+          <Button size="sm" variant="outline" onClick={() => openCreate('floating_banner')}><Icon name="image" className="h-4 w-4" /> Banner Melayang Foto</Button>
           <Button size="sm" onClick={() => openCreate('popup')}><Icon name="plus" className="h-4 w-4" /> Buat Popup</Button>
         </div>
       </div>
@@ -231,7 +267,7 @@ export default function AnnouncementManager() {
       ) : error ? (
         <ErrorState message={error} onRetry={reload} />
       ) : rows.length === 0 ? (
-        <EmptyState icon="megaphone" title="Belum ada banner atau popup" description="Buat popup, banner atas, ticker, alert bar, atau kartu melayang. Konten berstatus draf tidak tampil di situs publik." action={<Button size="sm" onClick={() => openCreate('popup')}><Icon name="plus" className="h-4 w-4" /> Buat Popup</Button>} />
+        <EmptyState icon="megaphone" title="Belum ada banner atau popup" description="Buat popup, banner atas, ticker, alert bar, kartu melayang, atau banner melayang foto. Konten berstatus draf tidak tampil di situs publik." action={<div className="flex flex-wrap justify-center gap-2"><Button size="sm" onClick={() => openCreate('popup')}><Icon name="plus" className="h-4 w-4" /> Buat Popup</Button><Button size="sm" variant="outline" onClick={() => openCreate('floating_banner')}><Icon name="image" className="h-4 w-4" /> Banner Foto</Button></div>} />
       ) : (
         <>
           <div className="grid gap-4 lg:grid-cols-2">
@@ -331,7 +367,7 @@ export default function AnnouncementManager() {
             </Select>
           </Field>
           <Field label="Kategori"><Input value={form.category} onChange={(e) => setForm((f: any) => ({ ...f, category: e.target.value }))} placeholder="umum, akademik, kegiatan…" /></Field>
-          <Field label="Gambar (opsional, untuk popup)" className="sm:col-span-2">
+          <Field label="Gambar (untuk popup & banner melayang foto)" className="sm:col-span-2">
             <div className="space-y-2">
               <div className="flex gap-2">
                 <Input value={form.image_url} onChange={(e) => setForm((f: any) => ({ ...f, image_url: e.target.value }))} placeholder="/images/... atau unggah" />

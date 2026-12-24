@@ -246,6 +246,7 @@ create table if not exists news (
   meta_title text,
   meta_description text,
   views int not null default 0,
+  likes int not null default 0,
   reading_time int not null default 0,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
@@ -273,7 +274,7 @@ create table if not exists banners (
   id bigint generated always as identity primary key,
   title text not null,
   body text,
-  display_type text not null default 'banner' check (display_type in ('banner','popup','ticker','alert','card')),
+  display_type text not null default 'banner' check (display_type in ('banner','popup','ticker','alert','card','floating_banner')),
   category text,
   priority text not null default 'normal',
   image_url text,
