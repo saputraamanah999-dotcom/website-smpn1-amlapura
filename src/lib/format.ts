@@ -81,6 +81,7 @@ export const STATUS_LABELS: Record<string, string> = {
   submitted: 'Terkirim', needs_correction: 'Perlu Perbaikan', accepted: 'Diterima', waitlisted: 'Cadangan', graded: 'Dinilai',
   active: 'Aktif', inactive: 'Nonaktif', live: 'Langsung', ended: 'Selesai',
   hadir: 'Hadir', izin: 'Izin', sakit: 'Sakit', alpa: 'Alpa', terlambat: 'Terlambat',
+  lost: 'Hilang', found: 'Ditemukan', claimed: 'Sudah diklaim',
 };
 
 export function statusLabel(s?: string | null) {
@@ -101,6 +102,20 @@ export function statusTone(s?: string | null): 'green' | 'amber' | 'red' | 'blue
     default:
       return 'blue';
   }
+}
+
+/** ID video YouTube dari berbagai bentuk tautan (watch, embed, shorts, youtu.be). */
+export function youtubeId(url?: string | null): string | null {
+  const m = String(url || '').match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
+  return m ? m[1] : null;
+}
+
+/** Poster kartu video: thumbnail admin → thumbnail otomatis YouTube → null (gradien). */
+export function videoPoster(v?: { thumbnail_url?: string | null; url?: string | null } | null): string | null {
+  if (!v) return null;
+  if (v.thumbnail_url) return v.thumbnail_url;
+  const yt = youtubeId(v.url);
+  return yt ? `https://i.ytimg.com/vi/${yt}/hqdefault.jpg` : null;
 }
 
 export function downloadCsv(filename: string, rows: Record<string, unknown>[]) {

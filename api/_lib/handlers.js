@@ -377,14 +377,18 @@ export const search = async function handler(req, res) {
 }
 
 /* ================= sitemap ================= */
-const STATIC = ['/', '/profil', '/akademik', '/warga-sekolah', '/berita', '/galeri', '/informasi', '/informasi/pengumuman', '/informasi/pengaduan', '/informasi/layanan', '/informasi/faq', '/informasi/buku-tamu', '/informasi/ppid', '/informasi/download', '/informasi/tautan', '/informasi/live', '/kalender', '/alumni', '/barang-hilang', '/ulasan', '/spmb', '/perpustakaan', '/mading', '/mading/kirim', '/cari', '/kontak', '/kebijakan-privasi'];
+// Syarat SEO #25.5: halaman /cari, /mading/kirim, admin, login, dan draft TIDAK masuk sitemap.
+const STATIC = ['/', '/profil', '/akademik', '/warga-sekolah', '/berita', '/galeri', '/informasi', '/informasi/pengumuman', '/informasi/pengaduan', '/informasi/layanan', '/informasi/faq', '/informasi/buku-tamu', '/informasi/ppid', '/informasi/download', '/informasi/tautan', '/informasi/live', '/kalender', '/alumni', '/barang-hilang', '/ulasan', '/spmb', '/perpustakaan', '/mading', '/kontak', '/kebijakan-privasi'];
 
 const esc = (s) => String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 export const sitemap = async function handler(req, res) {
   setCors(res);
+  const renderXml = (urls) => `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${esc(u.loc)}</loc>${u.lastmod ? `<lastmod>${esc(String(u.lastmod).slice(0, 10))}</lastmod>` : ''}<priority>${u.prio}</priority></url>`).join('\n')}\n</urlset>`;
   try {
-    const host = req.headers['x-forwarded-host'] || req.headers.host || 'localhost';
+    // Syarat SEO: loc selalu HTTPS tanpa www — normalisasi host apa pun yang diteruskan.
+    const rawHost = req.headers['x-forwarded-host'] || req.headers.host || 'localhost';
+    const host = String(rawHost).split(',')[0].trim().toLowerCase().replace(/^www\./, '');
     const base = `https://${host}`;
     const [news, pages, galleries, works] = await Promise.all([
       supabase.from('news').select('slug,published_at').eq('status', 'published').order('published_at', { ascending: false }).limit(500),
@@ -399,13 +403,18 @@ export const sitemap = async function handler(req, res) {
       ...(galleries.data || []).map((g) => ({ loc: `${base}/galeri/${g.slug}`, lastmod: g.created_at, prio: '0.5' })),
       ...(works.data || []).map((w) => ({ loc: `${base}/mading/karya/${w.slug}`, lastmod: w.published_at, prio: '0.5' })),
     ];
-    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map((u) => `  <url><loc>${esc(u.loc)}</loc>${u.lastmod ? `<lastmod>${esc(String(u.lastmod).slice(0, 10))}</lastmod>` : ''}<priority>${u.prio}</priority></url>`).join('\n')}\n</urlset>`;
+    const xml = renderXml(urls);
     res.setHeader('Content-Type', 'application/xml; charset=utf-8');
     res.setHeader('Cache-Control', 'public, s-maxage=3600, stale-while-revalidate=600');
     return res.status(200).send(xml);
   } catch (err) {
     console.error('sitemap error', err);
-    return res.status(500).send('<error>sitemap unavailable</error>');
+    // Syarat SEO #25.8: bila sumber data gagal, kirim XML VALID berisi halaman statis publik.
+    const fallbackBase = 'https://smpn1amlapura.my.id';
+    const staticUrls = STATIC.map((p) => ({ loc: fallbackBase + p, lastmod: null, prio: p === '/' ? '1.0' : '0.7' }));
+    res.setHeader('Content-Type', 'application/xml; charset=utf-8');
+    res.setHeader('Cache-Control', 'public, s-maxage=300');
+    return res.status(200).send(renderXml(staticUrls));
   }
 }
 

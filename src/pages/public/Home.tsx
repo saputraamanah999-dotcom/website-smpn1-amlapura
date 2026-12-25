@@ -9,7 +9,7 @@ import ReviewsHome from '../../components/ReviewsHome';
 import { Accordion, Badge, Button, Card, ErrorState, Input, LinkButton, SectionHeading, Skeleton, cn } from '../../components/ui';
 import { useFetch, useMediaQuery } from '../../lib/hooks';
 import { useSite } from '../../contexts/SiteContext';
-import { buildIcs, fmtDate, stripHtml } from '../../lib/format';
+import { buildIcs, fmtDate, stripHtml, videoPoster } from '../../lib/format';
 import { publicText } from '../../lib/publicText';
 import { track } from '../../lib/analytics';
 
@@ -583,7 +583,7 @@ export default function Home() {
       {/* 8. PROGRAM UNGGULAN */}
       {on('programs') && unggulan.length > 0 && (
         <section className="container-school py-12 sm:py-16" id="program" data-reveal>
-          <SectionHeading eyebrow="Akademik" title={t('programs', 'Program Unggulan')} description="Program unggulan sekolah. Konten bertanda Contoh adalah placeholder yang menunggu konfirmasi sekolah." action={seeAll('/akademik#program')} />
+          <SectionHeading eyebrow="Akademik" title={t('programs', 'Program Unggulan')} description="Program unggulan sekolah." action={seeAll('/akademik#program')} />
           <Carousel ariaLabel="Program unggulan">
             {unggulan.map((p: any) => <ProgramCard key={p.id} p={p} />)}
           </Carousel>
@@ -597,7 +597,7 @@ export default function Home() {
             <div>
               <p className="text-[13px] font-semibold text-academic">Kegiatan Harian</p>
               <h2 className="mt-3 text-balance font-display text-[28px] font-bold leading-tight text-navy sm:text-[40px]">{t('school_day', 'Sehari di Sekolah')}</h2>
-              <p className="mt-3 max-w-md text-[15.5px] leading-relaxed text-slate-600">Gambaran alur kegiatan peserta didik dari pagi hingga sore. Konten bertanda Contoh menunggu konfirmasi sekolah.</p>
+              <p className="mt-3 max-w-md text-[15.5px] leading-relaxed text-slate-600">Gambaran alur kegiatan peserta didik dari pagi hingga sore.</p>
             </div>
             <ol className="timeline relative pl-12">
               <span className="timeline-line" aria-hidden="true" />
@@ -722,7 +722,7 @@ export default function Home() {
       {on('gallery') && galleries.length > 0 && (
         <section className="bg-tint py-12 sm:py-16" data-reveal>
           <div className="container-school">
-            <SectionHeading eyebrow="Media" title={t('gallery', 'Galeri Foto')} description="Album dokumentasi kegiatan sekolah. Album bertanda Contoh memakai foto placeholder berlisensi stok." action={seeAll('/galeri', 'Lihat semua album')} />
+            <SectionHeading eyebrow="Media" title={t('gallery', 'Galeri Foto')} description="Album dokumentasi kegiatan sekolah." action={seeAll('/galeri', 'Lihat semua album')} />
             <Carousel ariaLabel="Galeri foto" itemClass="w-[80%] sm:w-[45%] lg:w-[31.5%] xl:w-[23.5%]">
               {galleries.slice(0, lim('gallery', 8)).map((g: any) => (
                 <Link key={g.id} to={`/galeri/${g.slug}`} className="group relative block h-64 overflow-hidden rounded-[1.75rem] bg-navy shadow-[var(--shadow-card)]">
@@ -745,10 +745,12 @@ export default function Home() {
         <section className="container-school py-12 sm:py-16" data-reveal>
           <SectionHeading eyebrow="Media" title={t('videos', 'Galeri Video')} description="Video kegiatan dan dokumentasi sekolah." action={seeAll('/galeri#video', 'Semua video')} />
           <Carousel ariaLabel="Galeri video">
-            {videos.slice(0, lim('videos', 8)).map((v: any) => (
+            {videos.slice(0, lim('videos', 8)).map((v: any) => {
+              const poster = videoPoster(v);
+              return (
               <Link key={v.id} to="/galeri#video" className="group block overflow-hidden rounded-[1.75rem] border border-line bg-white shadow-[var(--shadow-card)] transition-all hover:-translate-y-1">
                 <div className="relative flex h-44 items-center justify-center bg-gradient-to-br from-navy to-royal">
-                  {v.thumbnail_url ? <img src={v.thumbnail_url} alt={v.title} className="absolute inset-0 h-full w-full object-cover opacity-80" loading="lazy" /> : null}
+                  {poster ? <img src={poster} alt={v.title} className="absolute inset-0 h-full w-full object-cover opacity-80" loading="lazy" /> : null}
                   <span className="relative flex h-14 w-14 items-center justify-center rounded-full bg-white/90 text-navy shadow-lg transition-transform group-hover:scale-110"><Icon name="play" className="h-7 w-7" /></span>
                   {v.duration && <span className="absolute bottom-2 right-2 rounded-md bg-navy-deep/80 px-2 py-0.5 text-[12px] font-semibold text-white">{v.duration}</span>}
                 </div>
@@ -758,7 +760,8 @@ export default function Home() {
                   <span className="mt-2 inline-flex items-center gap-1.5 text-[13.5px] font-semibold text-academic">Baca selengkapnya <Icon name="arrow-right" className="h-4 w-4" /></span>
                 </div>
               </Link>
-            ))}
+              );
+            })}
           </Carousel>
         </section>
       )}

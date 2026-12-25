@@ -365,6 +365,9 @@ export function Ppdb() {
   const brochure = (settings.spmb_brochure_url || '').trim();
   const shareUrl = typeof window !== 'undefined' ? window.location.href : '';
   const DOC_TYPES = ['Akta Kelahiran', 'Kartu Keluarga', 'Ijazah / Surat Keterangan Lulus', 'KTP Orang Tua/Wali', 'Pas Foto', 'Dokumen Lainnya'];
+  // Berkas wajib ditetapkan sekolah lewat Admin → Pengaturan → SPMB (ppdb_required_docs,
+  // dipisah koma). Kosong = tidak ada berkas yang diwajibkan (menunggu kebijakan resmi).
+  const requiredDocs = String(settings.ppdb_required_docs || '').split(',').map((s) => s.trim()).filter((s) => s && DOC_TYPES.includes(s));
 
   const attachDoc = async (path: string, meta: { name: string; path: string }) => {
     if (docs.length >= 8) return toast.error('Maksimal 8 berkas pendukung.');
@@ -401,6 +404,9 @@ export function Ppdb() {
     if (!/^[0-9+\-\s()]{8,20}$/.test(form.parent_phone)) errs.parent_phone = 'Nomor telepon wali tidak valid.';
     if (!form.address.trim()) errs.address = 'Alamat wajib diisi.';
     if (!form.consent) errs.consent = 'Persetujuan pemrosesan data diperlukan.';
+    // Gate berkas wajib: kirim tidak diizinkan bila jenis berkas wajib belum lengkap.
+    const missingDocs = requiredDocs.filter((t) => !docs.some((d) => d.doc_type === t));
+    if (missingDocs.length) errs.documents = `Berkas wajib belum diunggah: ${missingDocs.join(', ')}.`;
     setErrors(errs);
     if (Object.keys(errs).length) return;
     setSending(true);
@@ -652,12 +658,15 @@ export function Ppdb() {
                     </Field>
                   )}
                 </div>
-                <div className="rounded-2xl border border-line bg-mist/50 p-4">
-                  <p className="text-[13px] font-bold text-navy">Berkas pendukung (opsional, maks. 8 berkas)</p>
+                <div className={cn('rounded-2xl border p-4', errors.documents ? 'border-danger/50 bg-red-50/50' : 'border-line bg-mist/50')}>
+                  <p className="text-[13px] font-bold text-navy">Berkas pendukung{requiredDocs.length ? ' — berkas wajib diunggah sebelum mengirim' : ' (opsional, maks. 8 berkas)'}</p>
+                  {requiredDocs.length > 0 && (
+                    <p className="mt-1 text-xs font-medium text-navy">Wajib: {requiredDocs.join(', ')}.</p>
+                  )}
                   <p className="mt-0.5 text-xs text-muted">Gambar/PDF maks. 3 MB per berkas. Berkas disimpan di penyimpanan privat dan hanya dapat dibuka panitia melalui tautan sementara.</p>
                   <div className="mt-3 flex flex-col gap-2 sm:flex-row">
                     <Select value={docType} onChange={(e) => setDocType(e.target.value)} className="sm:w-64" aria-label="Jenis berkas">
-                      {DOC_TYPES.map((d) => <option key={d} value={d}>{d}</option>)}
+                      {DOC_TYPES.map((d) => <option key={d} value={d}>{d}{requiredDocs.includes(d) ? ' (wajib)' : ''}</option>)}
                     </Select>
                     <UploadButton folder="ppdb" scope="form" accept="image/*,application/pdf" label="Unggah Berkas" onUploaded={(url, meta) => void attachDoc(url, meta)} />
                   </div>
@@ -671,6 +680,7 @@ export function Ppdb() {
                       ))}
                     </ul>
                   )}
+                  {errors.documents && <p className="mt-2 text-xs font-medium text-danger">{errors.documents}</p>}
                 </div>
                 <div>
                   <Checkbox checked={form.consent} onChange={(v) => setForm((f) => ({ ...f, consent: v }))} label="Saya menyatakan data yang diisi benar dan menyetujui pemrosesan data untuk keperluan seleksi sesuai Kebijakan Privasi sekolah." />

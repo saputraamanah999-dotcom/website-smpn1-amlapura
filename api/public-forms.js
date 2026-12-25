@@ -174,6 +174,16 @@ export default async function handler(req, res) {
       const rows = docs
         .filter((d) => d && typeof d.file_path === 'string' && d.file_path.startsWith('forms/'))
         .map((d) => ({ registration_id: reg.id, doc_type: clean(d.doc_type, 60) || 'Dokumen', file_path: d.file_path, file_name: clean(d.file_name, 160) || 'berkas' }));
+      // Gate berkas wajib (validasi server, Master Prompt bagian 12): jenis berkas
+      // wajib ditetapkan lewat Pengaturan → ppdb_required_docs (dipisah koma).
+      // Kosong = tidak ada berkas yang diwajibkan sampai sekolah menetapkannya.
+      const { data: reqDocsSetting } = await supabase.from('site_settings').select('value').eq('key', 'ppdb_required_docs').maybeSingle();
+      const requiredDocs = String(reqDocsSetting?.value || '').split(',').map((s) => s.trim()).filter(Boolean);
+      if (requiredDocs.length) {
+        const have = new Set(rows.map((r) => r.doc_type));
+        const missing = requiredDocs.filter((t) => !have.has(t));
+        if (missing.length) return fail(res, 400, `Berkas wajib belum diunggah: ${missing.join(', ')}.`);
+      }
       if (rows.length) await supabase.from('ppdb_documents').insert(rows);
       return res.status(201).json({ ok: true, registration_no: regNo, documents: rows.length });
     }

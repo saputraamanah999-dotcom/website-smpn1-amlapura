@@ -34,6 +34,25 @@ function pickPayload(def, body) {
   return out;
 }
 
+// Validasi format & logika per baris (pelengkap constraint DB, Master Prompt bagian 23–24):
+// - kolom 'year' → harus 4 angka (tolak huruf)
+// - schedules    → start_time/end_time format HH:MM dan jam mulai < jam selesai
+function rowValidationError(def, payload) {
+  const reTime = /^\d{2}:\d{2}$/;
+  const reYear = /^\d{4}$/;
+  if ('year' in (def.cols || {}) && payload.year !== undefined && payload.year !== null && payload.year !== '') {
+    if (!reYear.test(String(payload.year).trim())) return 'Tahun harus 4 angka (contoh: 2024).';
+  }
+  if (def.table === 'schedules') {
+    const start = payload.start_time ?? null;
+    const end = payload.end_time ?? null;
+    if (start && !reTime.test(String(start).trim())) return 'Jam mulai harus format HH:MM (contoh 07:30).';
+    if (end && !reTime.test(String(end).trim())) return 'Jam selesai harus format HH:MM (contoh 09:00).';
+    if (start && end && String(end).trim() <= String(start).trim()) return 'Jam selesai harus lebih lambat daripada jam mulai.';
+  }
+  return null;
+}
+
 async function ensureSlug(def, payload, existingId) {
   if (!def.slugFrom || !('slug' in def.cols)) return;
   const base = slugify(payload.slug || payload[def.slugFrom] || 'item');
@@ -187,6 +206,11 @@ export default async function handler(req, res) {
             failed.push({ row: i + 2, error: `Kolom wajib kosong: ${missing.join(', ')}` });
             continue;
           }
+          const rowErr = rowValidationError(def, payload);
+          if (rowErr) {
+            failed.push({ row: i + 2, error: rowErr });
+            continue;
+          }
           if (def.statusCol && !payload[def.statusCol]) payload[def.statusCol] = 'draft';
           if (def.publishCol && payload[def.publishCol] === undefined) payload[def.publishCol] = false;
           const sErr = statusError(ctx, def, payload, null);
@@ -221,6 +245,8 @@ export default async function handler(req, res) {
           return fail(res, 400, `Kolom wajib belum diisi: ${r}`);
         }
       }
+      const rowErr = rowValidationError(def, payload);
+      if (rowErr) return fail(res, 400, rowErr);
       if (def.statusCol && !payload[def.statusCol]) payload[def.statusCol] = 'draft';
       if (def.publishCol && payload[def.publishCol] === undefined) payload[def.publishCol] = false;
       const sErr = statusError(ctx, def, payload, null);
@@ -245,6 +271,8 @@ export default async function handler(req, res) {
       if (e1) throw e1;
       if (!existing) return fail(res, 404, 'Data tidak ditemukan.');
       const payload = pickPayload(def, req.body || {});
+      const rowErr = rowValidationError(def, payload);
+      if (rowErr) return fail(res, 400, rowErr);
       if (resource === 'site_settings') {
         const lockedKeys = new Set(['school_name', 'watermark']);
         if (existing.key && lockedKeys.has(existing.key) && !ctx.roles.includes('super_admin')) {

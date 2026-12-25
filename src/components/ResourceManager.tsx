@@ -14,7 +14,7 @@ import RichTextEditor from './RichTextEditor';
 export type FieldDef = {
   name: string;
   label: string;
-  type: 'text' | 'textarea' | 'html' | 'number' | 'select' | 'toggle' | 'datetime' | 'date' | 'image' | 'file' | 'relation' | 'readonly';
+  type: 'text' | 'textarea' | 'html' | 'number' | 'select' | 'toggle' | 'datetime' | 'date' | 'time' | 'image' | 'file' | 'relation' | 'readonly';
   /** Rasio potong otomatis (lebar/tinggi) untuk unggahan gambar, mis. 0.8 = potret 4:5. */
   aspect?: number;
   required?: boolean;
@@ -53,6 +53,8 @@ export type ResourceConfig = {
   emptyHint?: string;
   limit?: number;
   importable?: boolean;
+  /** Validasi lintas kolom sebelum kirim. Kembalikan pesan error bila tidak valid, atau null bila OK. */
+  validate?: (payload: Record<string, unknown>, mode: 'create' | 'edit') => string | null;
 };
 
 type Option = { value: string | number; label: string };
@@ -215,6 +217,14 @@ export default function ResourceManager({ config }: { config: ResourceConfig }) 
       if (f.type === 'readonly' || NO_EDIT.has(f.name)) return;
       payload[f.name] = toPayload(f, form[f.name]);
     });
+    // Validasi lintas kolom per resource (mis. jadwal: jam mulai < jam selesai).
+    if (config.validate) {
+      const vErr = config.validate(payload, editing.mode);
+      if (vErr) {
+        setFormError(vErr);
+        return;
+      }
+    }
     setSaving(true);
     setFormError(null);
     try {
@@ -605,6 +615,7 @@ export default function ResourceManager({ config }: { config: ResourceConfig }) 
                 {f.type === 'number' && <Input type="number" value={value ?? ''} onChange={(e) => setValue(e.target.value)} placeholder={f.placeholder} />}
                 {f.type === 'datetime' && <Input type="datetime-local" value={value ?? ''} onChange={(e) => setValue(e.target.value)} />}
                 {f.type === 'date' && <Input type="date" value={value ?? ''} onChange={(e) => setValue(e.target.value)} />}
+                {f.type === 'time' && <Input type="time" value={value ?? ''} onChange={(e) => setValue(e.target.value)} />}
                 {f.type === 'select' && (
                   <Select value={value ?? ''} onChange={(e) => setValue(e.target.value)}>
                     <option value="">— Pilih —</option>

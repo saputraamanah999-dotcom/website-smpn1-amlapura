@@ -4,12 +4,7 @@ import Seo from '../../components/Seo';
 import Icon from '../../components/Icon';
 import { Badge, Button, Card, EmptyState, ErrorState, LinkButton, PageHero, Pagination, Skeleton, cn } from '../../components/ui';
 import { useFetch } from '../../lib/hooks';
-import { fmtDate, stripHtml } from '../../lib/format';
-
-function youtubeId(url: string) {
-  const m = String(url || '').match(/(?:youtube\.com\/(?:watch\?v=|embed\/|shorts\/)|youtu\.be\/)([A-Za-z0-9_-]{11})/);
-  return m ? m[1] : null;
-}
+import { fmtDate, stripHtml, videoPoster, youtubeId } from '../../lib/format';
 
 export function Gallery() {
   const [page, setPage] = useState(1);
@@ -39,10 +34,6 @@ export function Gallery() {
       <Seo title="Galeri — SMP Negeri 1 Amlapura" description="Galeri foto dan video kegiatan SMP Negeri 1 Amlapura." />
       <PageHero title="Galeri Sekolah" subtitle="Album dokumentasi kegiatan, fasilitas, dan prestasi sekolah." crumbs={[{ label: 'Beranda', to: '/' }, { label: 'Galeri' }]} image="/images/field.jpg" />
       <section className="container-school py-10 sm:py-14">
-        <div className="mb-6 flex items-center gap-2 rounded-2xl border border-gold/30 bg-gold/10 px-4 py-3 text-[13px] text-[#6b5318]">
-          <Icon name="info" className="h-4 w-4 shrink-0" />
-          Foto yang tampil saat ini adalah placeholder berlisensi stok (Pexels) dan bukan dokumentasi resmi sekolah.
-        </div>
         {loading ? (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-72 rounded-3xl" />)}</div>
         ) : error ? (
@@ -96,10 +87,12 @@ export function Gallery() {
             <EmptyState className="mt-5" icon="video" title="Belum ada video resmi" description="Galeri video akan tampil setelah sekolah menambahkan tautan video resmi melalui Admin → Galeri Video. Siaran langsung dapat dilihat di halaman Live Streaming." action={<LinkButton to="/informasi/live" size="sm" variant="outline">Live Streaming</LinkButton>} />
           ) : (
             <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {videos.map((v: any) => (
+              {videos.map((v: any) => {
+                const poster = videoPoster(v);
+                return (
                 <button key={v.id} type="button" onClick={() => setPlaying(v)} className="group overflow-hidden rounded-3xl border border-line bg-white text-left shadow-[var(--shadow-card)] transition-all hover:-translate-y-1 hover:shadow-[var(--shadow-lift)]">
                   <div className="relative flex h-44 items-center justify-center bg-gradient-to-br from-navy to-royal">
-                    {v.thumbnail_url ? <img src={v.thumbnail_url} alt={v.title} className="absolute inset-0 h-full w-full object-cover opacity-80" loading="lazy" /> : null}
+                    {poster ? <img src={poster} alt={v.title} className="absolute inset-0 h-full w-full object-cover opacity-80" loading="lazy" /> : null}
                     <span className="relative flex h-14 w-14 items-center justify-center rounded-full bg-white/90 text-navy shadow-lg transition-transform group-hover:scale-110"><Icon name="play" className="h-7 w-7" /></span>
                     {v.duration && <span className="absolute bottom-2 right-2 rounded-md bg-navy-deep/80 px-2 py-0.5 text-[11px] font-semibold text-white">{v.duration}</span>}
                   </div>
@@ -109,7 +102,8 @@ export function Gallery() {
                     {v.description && <p className="mt-1 line-clamp-2 text-[13px] text-slate-600">{v.description}</p>}
                   </div>
                 </button>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>

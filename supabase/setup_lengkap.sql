@@ -139,6 +139,7 @@ select * from (values
   ('cta_blok_label','Daftar Sekarang','Teks tombol blok ajakan','beranda',''),
   -- SPMB / PPDB
   ('ppdb_open','false','Pendaftaran SPMB online dibuka (true/false)','spmb','Hanya true yang menerima pendaftaran online. Buka setelah jadwal resmi ditetapkan.'),
+  ('ppdb_required_docs','','Berkas wajib SPMB (pisahkan dengan koma)','spmb','Kosong = tidak ada berkas wajib. Pilihan: Akta Kelahiran, Kartu Keluarga, Ijazah / Surat Keterangan Lulus, KTP Orang Tua/Wali, Pas Foto. Pendaftar tidak dapat mengirim bila jenis berkas wajib belum diunggah.'),
   ('ppdb_year','','Tahun ajaran SPMB','spmb','Contoh: 2027/2028.'),
   ('spmb_banner_enabled','ya','Kartu banner SPMB di beranda (ya/tidak)','spmb','Kartu tampil bila judul diisi dan tidak dinonaktifkan.'),
   ('spmb_banner_title','','Judul kartu SPMB beranda','spmb','Kosong = kartu disembunyikan.'),
@@ -245,6 +246,7 @@ create table if not exists news (
   is_placeholder boolean not null default false,
   meta_title text,
   meta_description text,
+  created_by text,
   views int not null default 0,
   likes int not null default 0,
   reading_time int not null default 0,
@@ -266,6 +268,7 @@ create table if not exists announcements (
   end_date timestamptz,
   status text not null default 'draft' check (status in ('draft','published','archived')),
   is_banner boolean not null default false,
+  created_by text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now()
 );
@@ -550,7 +553,7 @@ create table if not exists found_items (
   description text,
   location text,
   photo_url text,
-  status text not null default 'lost' check (status in ('lost','found','returned')),
+  status text not null default 'lost' check (status in ('lost','found','claimed','returned')),
   occurred_on date,
   contact_hint text,
   is_published boolean not null default false,
