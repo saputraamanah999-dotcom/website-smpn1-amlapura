@@ -2,12 +2,226 @@ import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import Seo from '../../components/Seo';
 import Icon from '../../components/Icon';
+import BrandIcon from '../../components/BrandIcon';
 import RichText from '../../components/RichText';
-import { Badge, Button, Card, EmptyState, ErrorState, Input, LinkButton, Notice, PageHero, Pagination, Skeleton, cn, useToast } from '../../components/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, Field, Input, LinkButton, PageHero, Pagination, Select, Skeleton, Textarea, cn, useToast } from '../../components/ui';
 import { useFetch, useDebounced } from '../../lib/hooks';
 import { fmtDate, stripHtml } from '../../lib/format';
 import { post } from '../../lib/api';
 import { track } from '../../lib/analytics';
+
+/* ============================ Komentar berita ============================ */
+
+/** Waktu relatif sederhana: "baru saja", "X menit lalu", "X jam lalu", "X hari lalu". */
+function relTime(value?: string | null): string {
+  if (!value) return '';
+  const t = new Date(value).getTime();
+  if (!Number.isFinite(t)) return '';
+  const mins = Math.floor(Math.max(0, Date.now() - t) / 60000);
+  if (mins < 1) return 'baru saja';
+  if (mins < 60) return `${mins} menit lalu`;
+  const hours = Math.floor(mins / 60);
+  if (hours < 24) return `${hours} jam lalu`;
+  const days = Math.floor(hours / 24);
+  if (days < 30) return `${days} hari lalu`;
+  return fmtDate(value);
+}
+
+const COMMENT_ROLES: { value: string; label: string }[] = [
+  { value: 'siswa', label: 'Siswa' },
+  { value: 'orang_tua', label: 'Orang Tua' },
+  { value: 'wali', label: 'Wali' },
+  { value: 'umum', label: 'Umum' },
+];
+// API hanya menerima siswa|orang_tua|umum — "Wali" masuk kategori orang tua/wali.
+const ROLE_API: Record<string, string> = { siswa: 'siswa', orang_tua: 'orang_tua', wali: 'orang_tua', umum: 'umum' };
+
+// Tombol bagikan: logo merek asli + label, semua min-h-11 rounded-xl border hover:bg-softblue.
+const SHARE_CLS = 'inline-flex min-h-11 items-center gap-2 rounded-xl border border-line bg-white px-3.5 text-[13px] font-semibold text-navy transition-colors hover:bg-softblue';
+
+/** Avatar lingkaran huruf pertama nama pemberi komentar. */
+function CommentAvatar({ name }: { name?: string | null }) {
+  const letter = (String(name || '').trim()[0] || '?').toUpperCase();
+  return (
+    <span aria-hidden="true" className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-academic to-navy text-sm font-bold text-white">
+      {letter}
+    </span>
+  );
+}
+
+/** Section komentar berita: daftar komentar (approved saja) + form pengunjung (pending → moderasi admin). */
+function NewsComments({ newsId }: { newsId: number }) {
+  const toast = useToast();
+  const { data, loading, error } = useFetch<any>(`/api/core?op=comments&news_id=${newsId}`);
+  const comments: any[] = data?.data || [];
+
+  // Suka per komentar: sekali per perangkat (localStorage) + update optimistis.
+  const [likes, setLikes] = useState<Record<number, number>>({});
+  const [liked, setLiked] = useState<Record<number, boolean>>({});
+  const [likeBusy, setLikeBusy] = useState<Record<number, boolean>>({});
+
+  useEffect(() => {
+    const list = data?.data;
+    if (!Array.isArray(list)) return;
+    const nextLikes: Record<number, number> = {};
+    const nextLiked: Record<number, boolean> = {};
+    for (const c of list) {
+      nextLikes[c.id] = c.likes || 0;
+      nextLiked[c.id] = false;
+    }
+    try {
+      for (const c of list) nextLiked[c.id] = localStorage.getItem(`smpn1_cmt_liked_${c.id}`) === '1';
+    } catch { /* penyimpanan tidak tersedia */ }
+    setLikes(nextLikes);
+    setLiked(nextLiked);
+  }, [data]);
+
+  const likeComment = async (id: number) => {
+    if (liked[id] || likeBusy[id]) return;
+    setLikeBusy((s) => ({ ...s, [id]: true }));
+    setLikes((s) => ({ ...s, [id]: (s[id] || 0) + 1 }));
+    setLiked((s) => ({ ...s, [id]: true }));
+    try { localStorage.setItem(`smpn1_cmt_liked_${id}`, '1'); } catch { /* penyimpanan tidak tersedia */ }
+    try {
+      const r: any = await post('/api/core?op=comments', { action: 'like', id }, { auth: false });
+      if (typeof r?.likes === 'number') setLikes((s) => ({ ...s, [id]: r.likes }));
+    } catch { /* biarkan angka optimistis */ }
+    finally { setLikeBusy((s) => ({ ...s, [id]: false })); }
+  };
+
+  // Form komentar pengunjung → status pending, tidak langsung tampil.
+  const [name, setName] = useState('');
+  const [kelas, setKelas] = useState('');
+  const [role, setRole] = useState('siswa');
+  const [message, setMessage] = useState('');
+  const [errors, setErrors] = useState<{ name?: string; message?: string }>({});
+  const [busy, setBusy] = useState(false);
+
+  const submitComment = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const errs: { name?: string; message?: string } = {};
+    if (name.trim().length < 2) errs.name = 'Nama minimal 2 karakter.';
+    if (message.trim().length < 3) errs.message = 'Komentar minimal 3 karakter.';
+    setErrors(errs);
+    if (Object.keys(errs).length > 0) return;
+    setBusy(true);
+    try {
+      await post('/api/core?op=comments', { news_id: newsId, name: name.trim(), class_name: kelas.trim(), role: ROLE_API[role] || 'umum', message: message.trim() }, { auth: false });
+      toast.success('Komentar terkirim! Komentar tampil setelah disetujui admin.');
+      setName(''); setKelas(''); setRole('siswa'); setMessage(''); setErrors({});
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal mengirim komentar. Coba lagi beberapa saat.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  // Fetch gagal / fitur belum aktif → sembunyikan seluruh section (tanpa pesan error).
+  if (error || data?.available === false) return null;
+
+  return (
+    <section id="komentar" aria-label="Komentar pembaca" className="mt-10">
+      <h2 className="mb-5 flex items-center gap-2.5 text-xl font-bold text-navy">
+        <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-softblue text-academic">
+          <Icon name="message-square" className="h-4.5 w-4.5" />
+        </span>
+        {loading ? 'Komentar' : `Komentar (${comments.length})`}
+      </h2>
+
+      <div className="stagger-cascade space-y-4">
+        {loading ? (
+          Array.from({ length: 2 }).map((_, i) => (
+            <Card key={i} className="p-5">
+              <div className="flex gap-3.5">
+                <Skeleton className="h-10 w-10 rounded-full" />
+                <div className="flex-1 space-y-2.5">
+                  <Skeleton className="h-4 w-36" />
+                  <Skeleton className="h-3 w-24" />
+                  <Skeleton className="h-12 w-full" />
+                </div>
+              </div>
+            </Card>
+          ))
+        ) : comments.length === 0 ? (
+          <p className="rounded-2xl border border-dashed border-line bg-white/70 px-5 py-6 text-center text-sm text-muted">
+            Belum ada komentar. Jadilah yang pertama memberikan komentar!
+          </p>
+        ) : (
+          comments.map((c: any) => (
+            <Card key={c.id} className="p-5">
+              <div className="flex gap-3.5">
+                <CommentAvatar name={c.name} />
+                <div className="min-w-0 flex-1">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                    <span className="text-[14.5px] font-semibold text-navy">{c.name}</span>
+                    {c.class_name && <Badge tone="navy">{c.class_name}</Badge>}
+                    <span className="text-xs text-muted">{relTime(c.created_at)}</span>
+                  </div>
+                  <p className="mt-2 whitespace-pre-line text-[14px] leading-relaxed text-slate-700">{c.message}</p>
+                  {c.admin_reply && (
+                    <div className="mt-3 rounded-2xl bg-mist px-4 py-3">
+                      <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wider text-academic">
+                        <Icon name="check" className="h-3.5 w-3.5" /> Balasan Sekolah
+                      </p>
+                      <p className="mt-1.5 whitespace-pre-line text-[13.5px] leading-relaxed text-slate-700">{c.admin_reply}</p>
+                    </div>
+                  )}
+                  <div className="mt-3">
+                    <button
+                      type="button"
+                      onClick={() => likeComment(c.id)}
+                      disabled={liked[c.id] || likeBusy[c.id]}
+                      aria-pressed={liked[c.id] || false}
+                      aria-label="Sukai komentar ini"
+                      className={cn(
+                        'inline-flex min-h-9 items-center gap-1.5 rounded-full border px-3 text-xs font-semibold transition-colors',
+                        liked[c.id] ? 'border-rose-200 bg-rose-50 text-rose-600' : 'border-line bg-white text-slate-600 hover:bg-rose-50 hover:text-rose-600',
+                      )}
+                    >
+                      <Icon name="heart" className={cn('h-3.5 w-3.5', liked[c.id] && 'fill-current')} /> {likes[c.id] ?? c.likes ?? 0}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            </Card>
+          ))
+        )}
+      </div>
+
+      <Card className="mt-6 p-5 sm:p-6">
+        <h3 className="flex items-center gap-2 text-[15px] font-bold text-navy">
+          <Icon name="quote" className="h-4 w-4 text-academic" /> Tinggalkan Komentar
+        </h3>
+        <p className="mt-1 text-[13px] leading-relaxed text-muted">Komentar akan tampil setelah dimoderasi admin. Tautan tidak diperbolehkan di dalam komentar.</p>
+        <form className="mt-4 space-y-4" onSubmit={submitComment} noValidate>
+          <div className="grid gap-4 sm:grid-cols-2">
+            <Field label="Nama" required error={errors.name}>
+              <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Nama Anda" maxLength={60} autoComplete="name" />
+            </Field>
+            <Field label="Kelas">
+              <Input value={kelas} onChange={(e) => setKelas(e.target.value)} placeholder="Kelas (opsional) — contoh: VII-A" maxLength={40} />
+            </Field>
+          </div>
+          <Field label="Peran">
+            <Select value={role} onChange={(e) => setRole(e.target.value)} aria-label="Peran">
+              {COMMENT_ROLES.map((r) => (
+                <option key={r.value} value={r.value}>{r.label}</option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Komentar" required error={errors.message}>
+            <Textarea value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Tulis komentar yang santun dan membangun…" rows={4} maxLength={1200} />
+          </Field>
+          <div className="flex justify-end">
+            <Button type="submit" variant="primary" loading={busy}>
+              <Icon name="send" className="h-4 w-4" /> Kirim Komentar
+            </Button>
+          </div>
+        </form>
+      </Card>
+    </section>
+  );
+}
 
 export function News() {
   const [params, setParams] = useSearchParams();
@@ -62,21 +276,20 @@ export function News() {
             </div>
 
             {loading ? (
-              <div className="grid gap-5 sm:grid-cols-2">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-80 rounded-3xl" />)}</div>
+              <div className="stagger-cascade grid gap-5 sm:grid-cols-2">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-80 rounded-3xl" />)}</div>
             ) : error ? (
               <ErrorState message={error} onRetry={reload} />
             ) : items.length === 0 ? (
               <EmptyState icon="newspaper" title="Belum ada berita" description={debounced || category ? 'Tidak ada berita yang cocok dengan filter Anda. Coba kata kunci atau kategori lain.' : 'Berita resmi sekolah akan tampil di sini setelah diterbitkan redaksi.'} action={(debounced || category) ? <Button size="sm" variant="outline" onClick={() => { setSearch(''); setCategory(''); }}>Reset filter</Button> : undefined} />
             ) : (
               <>
-                <div className="grid gap-5 sm:grid-cols-2">
+                <div className="stagger-cascade grid gap-5 sm:grid-cols-2">
                   {items.map((n: any) => (
                     <Link key={n.id} to={`/berita/${n.slug}`} className="group overflow-hidden rounded-3xl border border-line bg-white shadow-[var(--shadow-card)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[var(--shadow-lift)]">
                       <div className="relative h-48 overflow-hidden bg-softblue">
                         {n.cover_url ? <img src={n.cover_url} alt={n.title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" /> : <div className="flex h-full items-center justify-center text-academic"><Icon name="newspaper" className="h-10 w-10 opacity-40" /></div>}
                         <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
                           {n.news_categories?.name && <Badge tone="navy" className="bg-white/90">{n.news_categories.name}</Badge>}
-                          {n.is_placeholder && <Badge tone="gold" className="bg-white/90">Contoh</Badge>}
                         </div>
                       </div>
                       <div className="p-5">
@@ -216,6 +429,13 @@ export function NewsDetail() {
     }
   };
 
+  // Pesan bagikan memakai ringkasan berita (bukan teks generik).
+  const shareText = n.excerpt ? `${n.excerpt.slice(0, 120)}…` : '';
+  const waHref = `https://wa.me/?text=${encodeURIComponent(`${n.title}\n\n${shareText}\n${shareUrl}`)}`;
+  const fbHref = `https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`;
+  const xHref = `https://twitter.com/intent/tweet?text=${encodeURIComponent(n.title)}&url=${encodeURIComponent(shareUrl)}`;
+  const tgHref = `https://t.me/share/url?url=${encodeURIComponent(shareUrl)}&text=${encodeURIComponent(n.title)}`;
+
   const jsonLd = {
     '@context': 'https://schema.org',
     '@type': 'NewsArticle',
@@ -255,15 +475,10 @@ export function NewsDetail() {
       <section className="container-school py-10 sm:py-14">
         <div className="grid gap-8 lg:grid-cols-[1fr_320px]">
           <article>
-            {n.is_placeholder && (
-              <Notice tone="gold" className="mb-6">
-                <strong>Artikel contoh (placeholder).</strong> Konten ini dipakai untuk mendemonstrasikan alur publikasi. Berita resmi sekolah akan diterbitkan oleh redaksi.
-              </Notice>
-            )}
             {n.cover_url && (
               <figure className="mb-7">
                 <img src={n.cover_url} alt={n.title} className="aspect-[16/8] w-full rounded-3xl object-cover shadow-[var(--shadow-card)]" />
-                <figcaption className="mt-2 text-xs text-muted">Foto: {n.source || 'dokumentasi sekolah / placeholder berlisensi'}.</figcaption>
+                {n.source && <figcaption className="mt-2 text-xs text-muted">Foto: {n.source}.</figcaption>}
               </figure>
             )}
             <Card className="p-6 sm:p-9">
@@ -276,12 +491,12 @@ export function NewsDetail() {
                   ))}
                 </div>
               )}
-              <div className="mt-8 flex flex-col gap-4 border-t border-line pt-6 sm:flex-row sm:items-center sm:justify-between">
-                <div className="text-xs text-muted">
-                  <p>Penulis: <span className="font-semibold text-navy">{n.author_name || 'Redaksi Sekolah'}</span>{n.editor_name ? ` · Editor: ${n.editor_name}` : ''}</p>
-                  {n.source && <p className="mt-0.5">Sumber: {n.source}</p>}
-                </div>
-                <div className="flex flex-wrap items-center gap-2">
+              <div className="mt-8 border-t border-line pt-6">
+                <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="text-xs text-muted">
+                    <p>Penulis: <span className="font-semibold text-navy">{n.author_name || 'Redaksi Sekolah'}</span>{n.editor_name ? ` · Editor: ${n.editor_name}` : ''}</p>
+                    {n.source && <p className="mt-0.5">Sumber: {n.source}</p>}
+                  </div>
                   <button
                     type="button"
                     onClick={likeNow}
@@ -294,13 +509,31 @@ export function NewsDetail() {
                   >
                     <Icon name="heart" className={cn('h-4 w-4', liked && 'fill-current')} /> {likes} suka{liked ? ' — terima kasih!' : ''}
                   </button>
-                  <span className="text-xs font-semibold text-muted">Bagikan:</span>
-                  <a href={`https://wa.me/?text=${encodeURIComponent(`${n.title} ${shareUrl}`)}`} target="_blank" rel="noreferrer" className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-navy hover:bg-softblue">WhatsApp</a>
-                  <a href={`https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(shareUrl)}`} target="_blank" rel="noreferrer" className="rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-navy hover:bg-softblue">Facebook</a>
-                  <button type="button" onClick={copyLink} className="inline-flex items-center gap-1.5 rounded-xl border border-line bg-white px-3 py-2 text-xs font-semibold text-navy hover:bg-softblue"><Icon name="copy" className="h-3.5 w-3.5" /> Salin tautan</button>
+                </div>
+                <div className="mt-5 flex flex-wrap items-center gap-2" aria-label="Bagikan berita">
+                  <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-muted">
+                    <Icon name="share" className="h-3.5 w-3.5" /> Bagikan:
+                  </span>
+                  <a href={waHref} target="_blank" rel="noreferrer" className={SHARE_CLS}>
+                    <BrandIcon name="whatsapp" className="h-4 w-4" /> WhatsApp
+                  </a>
+                  <a href={fbHref} target="_blank" rel="noreferrer" className={SHARE_CLS}>
+                    <BrandIcon name="facebook" className="h-4 w-4" /> Facebook
+                  </a>
+                  <a href={xHref} target="_blank" rel="noreferrer" className={SHARE_CLS}>
+                    <BrandIcon name="x" className="h-4 w-4" /> X / Twitter
+                  </a>
+                  <a href={tgHref} target="_blank" rel="noreferrer" className={SHARE_CLS}>
+                    <BrandIcon name="telegram" className="h-4 w-4" /> Telegram
+                  </a>
+                  <button type="button" onClick={copyLink} className={SHARE_CLS}>
+                    <Icon name="copy" className="h-4 w-4" /> Salin tautan
+                  </button>
                 </div>
               </div>
             </Card>
+
+            <NewsComments newsId={n.id} />
 
             {related.length > 0 && (
               <div className="mt-10">

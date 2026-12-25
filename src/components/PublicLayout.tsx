@@ -6,10 +6,12 @@ import { useSite, type MenuItem } from '../contexts/SiteContext';
 import { useDebounced, useFetch } from '../lib/hooks';
 import Icon from './Icon';
 import AnnouncementCenter from './AnnouncementCenter';
+import MobileOrbitDock from './MobileOrbitDock';
 import SiteLogo from './SiteLogo';
 import ContentProtection from './ContentProtection';
 import SocialLinks from './SocialLinks';
 import Footer from './Footer';
+import { WelcomeKid } from './SchoolKid';
 import { Avatar, Button, cn, Input, Modal, Skeleton } from './ui';
 import { startSession, track } from '../lib/analytics';
 
@@ -393,7 +395,7 @@ export default function PublicLayout() {
       </Modal>
 
       <ContentProtection enabled={settings.protect_content === 'true'} />
-      <main key={location.pathname} className="page-enter flex-1 pb-32 md:pb-0">
+      <main key={location.pathname} className="page-enter flex-1 pb-20 md:pb-0">
         <Outlet />
       </main>
 
@@ -419,30 +421,12 @@ export default function PublicLayout() {
         );
       })()}
 
-      {/* Mobile floating bottom navigation */}
-      <nav className="fixed inset-x-0 bottom-0 z-40 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] pt-2 md:hidden" aria-label="Navigasi cepat">
-        <div className="mx-auto flex max-w-md items-center justify-between gap-1 rounded-2xl border border-white/70 bg-white/85 p-1.5 shadow-[var(--shadow-glass)] backdrop-blur-xl">
-          {[
-            { to: '/', label: 'Home', icon: 'home', end: true },
-            { to: '/berita', label: 'Berita', icon: 'newspaper' },
-            { to: '/mading', label: 'Mading', icon: 'pen-tool' },
-            user ? { to: portalTarget, label: me?.isStaff ? 'Admin' : 'Portal', icon: 'user' } : { to: '/login', label: 'Login', icon: 'lock' },
-          ].map((it) => (
-            <NavLink key={it.to} to={it.to} end={it.end as boolean | undefined} className={({ isActive }) => cn('flex flex-1 flex-col items-center gap-0.5 rounded-xl px-1 py-2 text-[10.5px] font-semibold transition-colors', isActive ? 'bg-navy text-white' : 'text-slate-500 hover:text-navy')}>
-              {({ isActive }) => (
-                <>
-                  <Icon name={it.icon} className={cn('h-[18px] w-[18px]', isActive && 'text-gold')} />
-                  {it.label}
-                </>
-              )}
-            </NavLink>
-          ))}
-          <button type="button" onClick={() => setDrawer(true)} className="flex flex-1 flex-col items-center gap-0.5 rounded-xl px-1 py-2 text-[10.5px] font-semibold text-slate-500 transition-colors hover:text-navy" aria-label="Buka menu lengkap">
-            <Icon name="menu" className="h-[18px] w-[18px]" />
-            Menu
-          </button>
-        </div>
-      </nav>
+      {/* Menu mengambang mobile (orbit draggable ala iOS) — bola bisa digeser,
+          menyamir saat scroll ke bawah, dan memanggil drawer penuh dari tombol Menu. */}
+      <MobileOrbitDock user={user} portalTarget={portalTarget} onOpenMenu={() => setDrawer(true)} />
+
+      {/* Karakter sapa kecil di sudut desktop: sekali per sesi, otomatis menghilang. */}
+      <WelcomeKid />
     </div>
   );
 }

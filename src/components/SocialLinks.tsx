@@ -1,13 +1,14 @@
 import { useSite } from '../contexts/SiteContext';
-import Icon from './Icon';
+import BrandIcon from './BrandIcon';
 import { cn } from './ui';
 
 const NAMES = { instagram: 'Instagram', facebook: 'Facebook', tiktok: 'TikTok', youtube: 'YouTube', x: 'X' } as const;
-const ICONS: Record<keyof typeof NAMES, string> = { instagram: 'instagram', facebook: 'facebook', tiktok: 'tiktok', youtube: 'youtube', x: 'twitter' };
+const ICONS: Record<keyof typeof NAMES, string> = { instagram: 'instagram', facebook: 'facebook', tiktok: 'tiktok', youtube: 'youtube', x: 'x' };
 
 /**
- * Tombol media sosial resmi. Hanya tampil bila URL https sudah diisi dan
- * sakelar aktif di Pengaturan Situs. Tidak ada tautan karangan.
+ * Tombol media sosial resmi dengan LOGO MEREK ASLI (SVG bentuk asli
+ * YouTube, TikTok, WhatsApp, Instagram, Facebook, X). Hanya tampil bila
+ * URL https sudah diisi dan sakelar aktif di Pengaturan Situs.
  */
 export default function SocialLinks({ className = '', variant = 'text' }: { className?: string; variant?: 'text' | 'icons' }) {
   const { settings } = useSite();
@@ -25,9 +26,9 @@ export default function SocialLinks({ className = '', variant = 'text' }: { clas
             rel="noopener noreferrer"
             aria-label={`${NAMES[k]} SMP Negeri 1 Amlapura`}
             title={NAMES[k]}
-            className="flex h-10 w-10 items-center justify-center rounded-full border border-line bg-white text-navy transition-all hover:-translate-y-0.5 hover:border-gold hover:bg-navy hover:text-gold"
+            className="group flex h-10 w-10 items-center justify-center rounded-full border border-line bg-white text-navy transition-all hover:-translate-y-0.5 hover:border-transparent hover:bg-navy"
           >
-            <Icon name={ICONS[k]} className="h-[18px] w-[18px]" />
+            <BrandIcon name={ICONS[k]} className="h-[19px] w-[19px] text-navy transition-colors group-hover:text-gold" />
           </a>
         ))}
       </div>
@@ -44,7 +45,7 @@ export default function SocialLinks({ className = '', variant = 'text' }: { clas
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-navy transition hover:-translate-y-0.5 hover:border-academic/30"
         >
-          <Icon name={ICONS[k]} className="h-3.5 w-3.5 text-academic" />
+          <BrandIcon name={ICONS[k]} className="h-3.5 w-3.5 text-academic" />
           {NAMES[k]}
         </a>
       ))}

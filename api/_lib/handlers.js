@@ -314,6 +314,170 @@ export const news_like = async function handler(req, res) {
   }
 };
 
+/* ================= admin_notifs — notifikasi kiriman publik utk staf ================= */
+// GET  : daftar + jumlah belum dicek (staff saja, realtime di sisi UI via polling 15 dtk)
+// POST : { action:'check', id }  atau  { action:'check-all' }  → tandai sudah dicek
+export const admin_notifs = async function handler(req, res) {
+  setCors(res);
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  try {
+    const ctx = await getAuth(req);
+    if (!ctx) return fail(res, 401, 'Silakan masuk terlebih dahulu.');
+    if (!ctx.isStaff) return fail(res, 403, 'Akses ditolak.');
+
+    if (req.method === 'GET') {
+      const { data, error, count } = await supabase
+        .from('admin_notifications')
+        .select('*', { count: 'exact' })
+        .eq('is_checked', false)
+        .order('created_at', { ascending: false })
+        .limit(40);
+      if (error) {
+        // Tabel belum ada (migrasi v11 belum dijalankan): balikan kosong, bukan error.
+        return res.status(200).json({ data: [], unread: 0, available: false });
+      }
+      return res.status(200).json({ data: data || [], unread: count || 0, available: true });
+    }
+
+    if (req.method === 'POST') {
+      const action = req.body?.action;
+      if (action === 'check' && req.body?.id) {
+        const { error } = await supabase.from('admin_notifications').update({ is_checked: true, checked_at: new Date().toISOString() }).eq('id', req.body.id);
+        if (error) return fail(res, 500, error.message);
+        return res.status(200).json({ ok: true });
+      }
+      if (action === 'check-all') {
+        const { error } = await supabase.from('admin_notifications').update({ is_checked: true, checked_at: new Date().toISOString() }).eq('is_checked', false);
+        if (error) return fail(res, 500, error.message);
+        return res.status(200).json({ ok: true });
+      }
+      return fail(res, 400, 'Aksi tidak dikenal.');
+    }
+    return fail(res, 405, 'Metode tidak diizinkan.');
+  } catch (err) {
+    console.error('admin_notifs API:', err);
+    return fail(res, 500, 'Terjadi kesalahan pada server.');
+  }
+};
+
+/* ================= comments — komentar berita publik + moderasi ================= */
+// GET  ?news_id=123            → daftar komentar tampil (approved saja utk publik)
+// GET  ?mode=admin             → seluruh komentar utk staf (terbaru dulu)
+// POST { news_id, name, message } → komentar baru (masuk status pending → moderasi admin)
+// POST { action:'moderate', id, status }  → staf menyetujui/menolak/menghapus
+export const comments = async function handler(req, res) {
+  setCors(res);
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  const ip = getIp(req);
+  try {
+    const ctx = await getAuth(req);
+
+    if (req.method === 'GET') {
+      const adminMode = req.query.mode === 'admin';
+      if (adminMode) {
+        if (!ctx?.isStaff) return fail(res, 403, 'Akses ditolak.');
+        const page = Math.max(1, parseInt(req.query.page || '1', 10) || 1);
+        const limit = Math.min(50, Math.max(5, parseInt(req.query.limit || '20', 10) || 20));
+        const { data, error, count } = await supabase
+          .from('news_comments')
+          .select('*, news(title, slug)', { count: 'exact' })
+          .order('created_at', { ascending: false })
+          .range((page - 1) * limit, page * limit - 1);
+        if (error) {
+          if (String(error.message).includes('does not exist')) return res.status(200).json({ data: [], count: 0, pages: 1, available: false });
+          throw error;
+        }
+        return res.status(200).json({ data: data || [], count: count || 0, page, pages: Math.max(1, Math.ceil((count || 0) / limit)), available: true });
+      }
+      const newsId = parseInt(req.query.news_id, 10);
+      if (!Number.isFinite(newsId)) return fail(res, 400, 'ID berita tidak valid.');
+      const { data, error } = await supabase
+        .from('news_comments')
+        .select('id,news_id,name,class_name,role,message,likes,created_at,admin_reply')
+        .eq('news_id', newsId)
+        .eq('status', 'approved')
+        .order('created_at', { ascending: true })
+        .limit(200);
+      if (error) {
+        if (String(error.message).includes('does not exist')) return res.status(200).json({ data: [], available: false });
+        throw error;
+      }
+      return res.status(200).json({ data: data || [], available: true });
+    }
+
+    if (req.method === 'POST') {
+      const b = req.body || {};
+      const action = b.action;
+      if (action === 'moderate') {
+        if (!ctx?.isStaff) return fail(res, 403, 'Akses ditolak.');
+        const id = parseInt(b.id, 10);
+        const status = b.status; // approved | rejected | deleted
+        if (!['approved', 'rejected', 'deleted'].includes(status)) return fail(res, 400, 'Status moderasi tidak valid.');
+        const { error } = await supabase.from('news_comments').update({ status, moderated_by: ctx.user.email }).eq('id', id);
+        if (error) throw error;
+        await writeAudit(supabase, ctx, 'comment.moderate', 'news_comments', id, { status });
+        return res.status(200).json({ ok: true });
+      }
+      if (action === 'reply') {
+        if (!ctx?.isStaff) return fail(res, 403, 'Akses ditolak.');
+        const id = parseInt(b.id, 10);
+        const reply = clean(b.reply, 1000);
+        if (!reply) return fail(res, 400, 'Balasan wajib diisi.');
+        const { error } = await supabase.from('news_comments').update({ admin_reply: reply, replied_by: ctx.user.email }).eq('id', id);
+        if (error) throw error;
+        return res.status(200).json({ ok: true });
+      }
+      if (action === 'like') {
+        const id = parseInt(b.id, 10);
+        if (!Number.isFinite(id)) return fail(res, 400, 'ID komentar tidak valid.');
+        if (!rateLimit(`cmtlike:${ip}`, 20)) return fail(res, 429, 'Terlalu sering. Coba lagi sebentar.');
+        const { data: c } = await supabase.from('news_comments').select('likes').eq('id', id).eq('status', 'approved').maybeSingle();
+        if (!c) return fail(res, 404, 'Komentar tidak ditemukan.');
+        const { error } = await supabase.from('news_comments').update({ likes: (c.likes || 0) + 1 }).eq('id', id);
+        if (error) throw error;
+        return res.status(200).json({ ok: true, likes: (c.likes || 0) + 1 });
+      }
+      // Kirim komentar baru (publik) — masuk moderasi dulu, bukan langsung tampil.
+      const newsId = parseInt(b.news_id, 10);
+      const name = clean(b.name, 60);
+      const className = clean(b.class_name, 40);
+      const role = ['siswa', 'orang_tua', 'umum'].includes(b.role) ? b.role : 'umum';
+      const message = clean(b.message, 1200);
+      if (!Number.isFinite(newsId)) return fail(res, 400, 'ID berita tidak valid.');
+      if (!name || name.length < 2) return fail(res, 400, 'Nama minimal 2 karakter.');
+      if (!message || message.length < 3) return fail(res, 400, 'Komentar minimal 3 karakter.');
+      if (!rateLimit(`cmt:${ip}`, 6, 600000)) return fail(res, 429, 'Terlalu sering mengirim komentar. Coba lagi dalam beberapa menit.');
+      const { data: n } = await supabase.from('news').select('id').eq('id', newsId).or(`status.eq.published,and(status.eq.scheduled,scheduled_at.lte.${new Date().toISOString()})`).maybeSingle();
+      if (!n) return fail(res, 404, 'Berita tidak ditemukan.');
+      // Saring kasar: blokir URL & kata yang jelas spam di level aplikasi.
+      if (/<a\s|https?:\/\/|www\.|wa\.me|bit\.ly/i.test(message)) return fail(res, 400, 'Tautan tidak diperbolehkan di dalam komentar.');
+      const { error } = await supabase.from('news_comments').insert({
+        news_id: newsId, name, class_name: className || null, role, message, status: 'pending', ip: ip,
+      });
+      if (error) {
+        if (String(error.message).includes('does not exist')) return fail(res, 503, 'Fitur komentar belum aktif. Jalankan migrasi v11 di Supabase.');
+        throw error;
+      }
+      await notifyAdminsSafe('comment', `Komentar berita baru dari ${name}`, message.slice(0, 120), `/admin/cms/news`);
+      return res.status(201).json({ ok: true, moderation: 'pending' });
+    }
+
+    return fail(res, 405, 'Metode tidak diizinkan.');
+  } catch (err) {
+    console.error('comments API:', err);
+    return fail(res, 500, 'Terjadi kesalahan pada server.');
+  }
+};
+
+/** Versi toleran utk modul lain di file ini: gagal = diabaikan. */
+async function notifyAdminsSafe(kind, title, detail, link) {
+  try {
+    await supabase.from('admin_notifications').insert({ kind: clean(kind, 40), title: clean(title, 200), detail: clean(detail, 500), link: clean(link, 200), is_checked: false });
+  } catch (e) {
+    console.error('notifyAdminsSafe failed (abaikan):', e?.message);
+  }
+}
+
 /* ================= search ================= */
 export const search = async function handler(req, res) {
   setCors(res);

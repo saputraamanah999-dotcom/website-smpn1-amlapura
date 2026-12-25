@@ -4,6 +4,7 @@ import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import Seo from '../../components/Seo';
 import Icon from '../../components/Icon';
 import RichText from '../../components/RichText';
+import SchoolKid from '../../components/SchoolKid';
 import { Avatar, Badge, Button, Card, EmptyState, ErrorState, Input, LinkButton, Notice, PageHero, Pagination, SectionHeading, Select, Skeleton, Tabs, cn } from '../../components/ui';
 import { useFetch, useDebounced } from '../../lib/hooks';
 import { useSite } from '../../contexts/SiteContext';
@@ -50,7 +51,7 @@ export function Profile() {
               )}
             </dl>
             <Notice tone="gold" className="mt-5">
-              Foto dan aset resmi sekolah akan ditampilkan setelah diserahkan dan diizinkan oleh pihak sekolah. Konten contoh selalu diberi label Contoh.
+              Foto dan aset resmi sekolah akan ditampilkan setelah diserahkan dan diizinkan oleh pihak sekolah.
             </Notice>
           </Card>
 
@@ -85,7 +86,7 @@ export function Profile() {
                   ))}
                 </ul>
               )}
-              <p className="mt-3 text-xs text-muted">Data fasilitas masih placeholder dan menunggu verifikasi sekolah.</p>
+              <p className="mt-3 text-xs text-muted">Daftar fasilitas disusun dari data resmi sekolah.</p>
             </Card>
           </div>
         </div>
@@ -100,7 +101,7 @@ export function Profile() {
             {(facilities.data?.data || []).map((f: any) => (
               <Card key={f.id} className="overflow-hidden">
                 <div className="h-44 bg-softblue">
-                  {f.image_url ? <img src={f.image_url} alt={`${f.name} (foto placeholder)`} className="h-full w-full object-cover" loading="lazy" /> : <div className="flex h-full items-center justify-center text-academic"><Icon name="school" className="h-10 w-10 opacity-40" /></div>}
+                  {f.image_url ? <img src={f.image_url} alt={f.name} className="h-full w-full object-cover" loading="lazy" /> : <div className="flex h-full items-center justify-center text-academic"><Icon name="school" className="h-10 w-10 opacity-40" /></div>}
                 </div>
                 <div className="p-5">
                   <div className="flex items-center justify-between gap-2">
@@ -175,11 +176,6 @@ export function CmsPage() {
       <section className="container-school py-12 sm:py-16">
         <div className="grid gap-8 lg:grid-cols-[1fr_300px]">
           <article>
-            {page.is_placeholder && (
-              <Notice tone="gold" className="mb-6">
-                <strong>Konten menunggu konfirmasi sekolah.</strong> Halaman ini masih berupa placeholder editorial. Admin sekolah dapat memperbarui isinya melalui Admin Control Center.
-              </Notice>
-            )}
             {page.cover_url && <img src={page.cover_url} alt={page.title} className="mb-6 aspect-[16/7] w-full rounded-3xl object-cover shadow-[var(--shadow-card)]" />}
             <Card className="p-6 sm:p-9">
               <RichText html={page.body} />
@@ -269,7 +265,7 @@ export function Academic() {
       </section>
 
       <section className="container-school pb-12 sm:pb-16" id="program">
-        <SectionHeading eyebrow="Program" title="Program & Ekstrakurikuler" description="Program yang tercantum sebagai placeholder menunggu konfirmasi pelaksanaan di sekolah." />
+        <SectionHeading eyebrow="Program" title="Program & Ekstrakurikuler" description="Program unggulan, ekstrakurikuler, dan projek peserta didik sekolah." />
         <Tabs tabs={tabs} active={tab} onChange={setTab} className="mb-6 max-w-2xl" />
         {programs.loading ? (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-72 rounded-3xl" />)}</div>
@@ -280,13 +276,24 @@ export function Academic() {
         ) : (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
             {filtered.map((p) => (
-              <Card key={p.id} className="overflow-hidden">
-                <div className="h-44 bg-softblue">
-                  {p.image_url ? <img src={p.image_url} alt={p.title} className="h-full w-full object-cover" loading="lazy" /> : <div className="flex h-full items-center justify-center text-academic"><Icon name="trophy" className="h-10 w-10 opacity-40" /></div>}
-                </div>
-                <div className="p-5">
-                  <Badge tone="blue">{p.category === 'unggulan' ? 'Program Unggulan' : p.category === 'ekstrakurikuler' ? 'Ekstrakurikuler' : p.category}</Badge>
-                  <h3 className="mt-2.5 text-[16px] font-bold leading-snug text-navy">{p.title}</h3>
+              <Card key={p.id} className="flex h-full flex-col overflow-hidden">
+                {p.image_url && (
+                  <div className="h-44 bg-softblue">
+                    <img src={p.image_url} alt={p.title} className="h-full w-full object-cover" loading="lazy" />
+                  </div>
+                )}
+                <div className="flex flex-1 flex-col p-5">
+                  <div className="flex items-start gap-3">
+                    {!p.image_url && (
+                      <span aria-hidden="true" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-softblue text-academic transition-colors hover:bg-navy hover:text-gold">
+                        <Icon name={p.category === 'ekstrakurikuler' ? 'target' : 'sparkles'} className="h-5 w-5" />
+                      </span>
+                    )}
+                    <div className="min-w-0 flex-1">
+                      <Badge tone="blue">{p.category === 'unggulan' ? 'Program Unggulan' : p.category === 'ekstrakurikuler' ? 'Ekstrakurikuler' : p.category}</Badge>
+                      <h3 className="mt-2.5 text-[16px] font-bold leading-snug text-navy">{p.title}</h3>
+                    </div>
+                  </div>
                   <RichText html={p.description} className="prose-sm mt-2" />
                   <dl className="mt-4 grid grid-cols-2 gap-2 text-xs">
                     <div className="rounded-xl bg-mist px-3 py-2"><dt className="text-muted">Pembina</dt><dd className="mt-0.5 font-semibold text-navy">{publicText(p.coach) || 'Belum diisi'}</dd></div>
@@ -567,18 +574,45 @@ export function SearchPage() {
 
 /* ---------------------------------- 404 ------------------------------------- */
 export function NotFound() {
+  // Easter egg ringan: tombol kecil membuat karakter melambai lebih cepat 3 detik.
+  const [fastWave, setFastWave] = useState(false);
+  const press = () => {
+    if (fastWave) return;
+    setFastWave(true);
+    window.setTimeout(() => setFastWave(false), 3000);
+  };
+
   return (
     <>
       <Seo title="Halaman tidak ditemukan — SMP Negeri 1 Amlapura" noindex />
-      <section className="container-school flex flex-col items-center py-24 text-center">
-        <p className="text-[11px] font-bold uppercase tracking-[0.2em] text-gold">Error 404</p>
-        <h1 className="mt-3 text-4xl font-bold text-navy sm:text-5xl">Halaman tidak ditemukan</h1>
-        <p className="mt-4 max-w-md text-[15px] leading-relaxed text-muted">Alamat yang Anda buka tidak tersedia, sudah dipindahkan, atau belum diterbitkan.</p>
-        <div className="mt-8 flex flex-wrap justify-center gap-2.5">
-          <LinkButton to="/">Kembali ke beranda</LinkButton>
-          <LinkButton to="/cari" variant="outline"><Icon name="search" className="h-4 w-4" /> Cari konten</LinkButton>
-          <LinkButton to="/kontak" variant="ghost">Hubungi sekolah</LinkButton>
+      <section className="container-school flex min-h-[62vh] flex-col items-center justify-center py-16 text-center sm:py-20">
+        {/* Angka 404 besar dengan animasi mengambang CSS (hormati reduced-motion) */}
+        <div className="relative select-none" aria-hidden="true">
+          <div className="absolute left-1/2 top-1/2 -z-10 h-40 w-64 -translate-x-1/2 -translate-y-1/2 rounded-full bg-softblue blur-2xl sm:h-48 sm:w-80" />
+          <span className="float-404 inline-block font-display text-[88px] font-black leading-none text-navy sm:text-[124px]">4</span>
+          <span className="float-404-slow inline-block font-display text-[88px] font-black leading-none text-academic sm:text-[124px]">0</span>
+          <span className="float-404 inline-block font-display text-[88px] font-black leading-none text-gold sm:text-[124px]" style={{ animationDelay: '1.2s' }}>4</span>
         </div>
+
+        <SchoolKid mode="greet" mood="curious" fastWave={fastWave} className="-mt-7 w-44 sm:w-52" />
+
+        <h1 className="mt-1 max-w-xl text-balance font-display text-[25px] font-bold leading-tight text-navy sm:text-4xl">
+          Halaman tidak ditemukan — sepertinya kamu salah lorong kelas
+        </h1>
+        <p className="mt-4 max-w-md text-[15px] leading-relaxed text-muted">
+          Alamat yang kamu buka tidak tersedia, sudah dipindahkan, atau belum diterbitkan. Tenang, petugas piket siap mengantar kembali.
+        </p>
+        <div className="mt-8 flex flex-wrap justify-center gap-2.5">
+          <LinkButton to="/"><Icon name="home" className="h-4 w-4" /> Kembali ke Beranda</LinkButton>
+          <LinkButton to="/berita" variant="outline"><Icon name="newspaper" className="h-4 w-4" /> Lihat Berita</LinkButton>
+        </div>
+        <button
+          type="button"
+          onClick={press}
+          className="mt-7 rounded-full border border-gold/50 bg-gold/10 px-4 py-1.5 text-[11.5px] font-bold text-[#8B6914] transition-colors hover:bg-gold/20"
+        >
+          Pencet aku
+        </button>
       </section>
     </>
   );

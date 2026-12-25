@@ -211,7 +211,10 @@ export default function AnnouncementCenter({ items }: { items: BannerItem[] }) {
 
   const alert = alerts[0];
   const banner = banners[0];
-  const ticker = tickers[0];
+  // Papan iklan berjalan: SEMUA pengumuman tipe ticker digabung, berulang
+  // dua kali agar gulungan ke kiri terlihat tak terputus.
+  const tickerItems = tickers.slice(0, 6);
+  const tickerLoop = tickerItems.length ? [...tickerItems, ...tickerItems] : [];
   const card = cards[0];
   const a = alert ? BANNER_PALETTE[alert.color || 'red'] || BANNER_PALETTE.red : BANNER_PALETTE.red;
   const b = banner ? BANNER_PALETTE[banner.color || 'gold'] || BANNER_PALETTE.gold : BANNER_PALETTE.gold;
@@ -257,8 +260,8 @@ export default function AnnouncementCenter({ items }: { items: BannerItem[] }) {
         </div>
       )}
 
-      {/* Ticker */}
-      {ticker && (
+      {/* Ticker — papan iklan berjalan ke kiri, semua pengumuman aktif */}
+      {tickerItems.length > 0 && (
         <div className="relative z-30 overflow-hidden border-b border-line bg-white/90 backdrop-blur">
           <div className="container-school flex items-center gap-3 py-1 text-[13px] text-navy">
             <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-softblue px-2.5 py-1 text-[10.5px] font-bold uppercase tracking-wider text-academic">
@@ -269,17 +272,20 @@ export default function AnnouncementCenter({ items }: { items: BannerItem[] }) {
             </button>
             <div className="relative min-w-0 flex-1 overflow-hidden py-1.5">
               <div className="ticker-track whitespace-nowrap" style={{ animationPlayState: tickerPaused ? 'paused' : 'running' }}>
-                <span className="font-medium">{ticker.title}</span>
-                {ticker.cta_url && (
-                  <Link to={ticker.cta_url} onClick={() => track('banner_click', { meta: { id: ticker.id, title: ticker.title, type: 'ticker' } })} className="ml-3 font-semibold text-academic underline underline-offset-2">
-                    {ticker.cta_label || 'Selengkapnya'}
-                  </Link>
-                )}
-                <span className="mx-6 text-slate-300">•</span>
-                <span className="font-medium">{ticker.title}</span>
+                {tickerLoop.map((t, i) => (
+                  <span key={`${t.id}-${i}`} className="inline-flex items-center font-medium">
+                    {t.title}
+                    {t.cta_url && (
+                      <Link to={t.cta_url} onClick={() => track('banner_click', { meta: { id: t.id, title: t.title, type: 'ticker' } })} className="ml-2 font-semibold text-academic underline underline-offset-2">
+                        {t.cta_label || 'Selengkapnya'}
+                      </Link>
+                    )}
+                    <span className="mx-6 text-slate-300" aria-hidden="true">•</span>
+                  </span>
+                ))}
               </div>
             </div>
-            <button type="button" onClick={() => dismissForever(ticker)} aria-label="Tutup ticker" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-softblue hover:text-navy">
+            <button type="button" onClick={() => dismissForever(tickerItems[0])} aria-label="Tutup papan berjalan" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg text-slate-500 hover:bg-softblue hover:text-navy">
               <Icon name="x" className="h-4 w-4" />
             </button>
           </div>

@@ -162,7 +162,7 @@ export function Login() {
         <p className="mt-4 text-center text-[11.5px] leading-relaxed text-muted">Masuk hanya dengan akun yang dibuat admin sekolah. Login Google tidak tersedia.</p>
 
         <p className="mt-4 rounded-2xl border border-line bg-mist/60 px-4 py-3 text-[11.5px] leading-relaxed text-muted">
-          Mode produksi: tidak ada akun demo. Hanya akun resmi yang dibuat admin sekolah (Admin Control Center → Pengguna) yang dapat masuk.
+          Situs ini tidak menyediakan akun percobaan. Hanya akun resmi yang dibuat admin sekolah (Admin Control Center → Pengguna) yang dapat masuk.
           Setelah 5 kali sandi salah, akun terkunci sampai besok dan dapat dibuka kembali oleh admin.
         </p>
       </AuthShell>

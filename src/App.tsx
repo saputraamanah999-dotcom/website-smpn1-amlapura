@@ -42,6 +42,7 @@ const Guide = lazy(() => import('./pages/admin/Guide'));
 const BackupAdmin = lazy(() => import('./pages/admin/BackupAdmin'));
 const PpdbAdmin = lazy(() => import('./pages/admin/PpdbAdmin'));
 const OsisAdmin = lazy(() => import('./pages/admin/OsisAdmin'));
+const CommentsAdmin = lazy(() => import('./pages/admin/CommentsAdmin'));
 const PortalHome = lazy(() => import('./pages/portal/PortalHome'));
 
 function RequireAuth({ children }: { children: React.ReactNode }) {
@@ -137,6 +138,7 @@ export default function App() {
                 <Route path="osis" element={<OsisAdmin />} />
                 <Route path="cms/pages" element={<ResourcePage resource="pages" />} />
                 <Route path="cms/news" element={<ResourcePage resource="news" />} />
+                <Route path="cms/comments" element={<CommentsAdmin />} />
                 <Route path="cms/news-categories" element={<ResourcePage resource="news_categories" />} />
                 <Route path="cms/home" element={<HomeSettings />} />
                 <Route path="cms/hero-slides" element={<ResourcePage resource="hero_slides" />} />

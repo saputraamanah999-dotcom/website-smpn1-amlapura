@@ -7,6 +7,28 @@ import { guard } from './_lib/guard.js';
 
 const YEAR = new Date().getFullYear();
 
+/**
+ * Notifikasi khusus staf/admin: setiap kiriman publik baru masuk ke tabel
+ * admin_notifications sehingga badge jumlah pesan baru tampil di panel admin
+ * dan admin tahu ada pendaftar/pengadu/penulis yang perlu ditindak.
+ * DIBUAT BAIK-BESAR: kegagalan notifikasi TIDAK boleh membuat form gagal.
+ */
+async function notifyAdmins(kind, title, detail, link) {
+  try {
+    await supabase.from('admin_notifications').insert({
+      kind: clean(kind, 40),
+      title: clean(title, 200),
+      detail: clean(detail, 500),
+      link: clean(link, 200),
+      is_checked: false,
+    });
+  } catch (e) {
+    // Tabel belum ada (migrasi v11 belum dijalankan) atau DB sibuk —
+    // jangan gagalkan kiriman pengguna karena notifikasi.
+    console.error('notifyAdmins failed (abaikan):', e?.message);
+  }
+}
+
 function validPhone(v) {
   return /^[0-9+\-\s()]{8,20}$/.test(String(v || ''));
 }
@@ -75,6 +97,7 @@ export default async function handler(req, res) {
       }).select('id,ticket_code').single();
       if (error) throw error;
       await supabase.from('complaint_messages').insert({ complaint_id: data.id, sender: 'pelapor', message: description });
+      await notifyAdmins('complaint', `Pengaduan baru: ${title}`, `${isAnon ? 'Anonim' : reporterName} — tiket ${data.ticket_code} (${category}). Perlu ditindak di bagian Pengaduan.`, `/admin/services/complaints`);
       return res.status(201).json({ ok: true, ticket_code: data.ticket_code });
     }
 
@@ -88,6 +111,7 @@ export default async function handler(req, res) {
         name, organization: clean(b.organization, 120), purpose: clean(b.purpose, 120), message, consent: true, status: 'pending',
       });
       if (error) throw error;
+      await notifyAdmins('guestbook', `Buku tamu baru dari ${name}`, `${clean(b.organization, 120) || '—'} · ${clean(b.purpose, 120) || '—'}. Menunggu moderasi tampil.`, `/admin/services/guestbook`);
       return res.status(201).json({ ok: true });
     }
 
@@ -110,6 +134,7 @@ export default async function handler(req, res) {
         author_name: authorName, author_class: authorClass, allow_publish: true, status: 'pending',
       });
       if (error) throw error;
+      await notifyAdmins('mading', `Karya mading baru: ${title}`, `${authorName} (${authorClass}). Menunggu tinjauan admin untuk dipublikasikan.`, `/admin/services/mading`);
       return res.status(201).json({ ok: true });
     }
 
@@ -122,6 +147,7 @@ export default async function handler(req, res) {
       if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) return fail(res, 400, 'Format email tidak valid.');
       const { error } = await supabase.from('contact_messages').insert({ name, email: email || null, subject, message, status: 'new' });
       if (error) throw error;
+      await notifyAdmins('contact', `Pesan kontak baru dari ${name}`, `Subjek: ${subject}. Buka Pesan Kontak untuk membaca dan membalas.`, `/admin/services/contact`);
       return res.status(201).json({ ok: true });
     }
 
@@ -185,6 +211,7 @@ export default async function handler(req, res) {
         if (missing.length) return fail(res, 400, `Berkas wajib belum diunggah: ${missing.join(', ')}.`);
       }
       if (rows.length) await supabase.from('ppdb_documents').insert(rows);
+      await notifyAdmins('ppdb', `Pendaftar SPMB baru: ${fullName}`, `${pathway} · NISN ${nisn} · wali ${parentName} (${parentPhone}). No. ${regNo}. Total berkas: ${rows.length}.`, `/admin/admissions`);
       return res.status(201).json({ ok: true, registration_no: regNo, documents: rows.length });
     }
 
@@ -199,6 +226,7 @@ export default async function handler(req, res) {
         request_code: code, applicant_name: applicantName, contact, information_needed: needed, purpose, status: 'received',
       });
       if (error) throw error;
+      await notifyAdmins('ppid', `Permohonan informasi baru (${code})`, `${applicantName} · ${contact}. Perlu ditindak di bagian Permohonan Informasi (PPID).`, `/admin/services/info-requests`);
       return res.status(201).json({ ok: true, request_code: code });
     }
 
@@ -229,7 +257,44 @@ export default async function handler(req, res) {
       const code = `${randomCode('SRT', 4)}-${YEAR}-${randomCode('', 4)}`;
       const { error } = await supabase.from('letter_requests').insert({ request_code: code, applicant_name: applicantName, contact, letter_type: letterType, purpose, status: 'submitted' });
       if (error) throw error;
+      await notifyAdmins('letter', `Pengajuan surat baru (${code})`, `${applicantName} · ${contact} · jenis ${letterType}. Perlu ditindak di bagian Layanan Surat.`, `/admin/services/letters`);
       return res.status(201).json({ ok: true, request_code: code });
+    }
+
+    if (form === 'library-request') {
+      // Peminjaman perpustakaan TANPA akun: peminjam wajib mengisi data diri
+      // dulu (nama, status, kelas/kontak). Pustakawan melihat semua data di
+      // panel admin lalu menerima/menolak pengajuan.
+      const name = clean(b.borrower_name, 100);
+      const kind = ['siswa', 'guru', 'umum'].includes(b.borrower_kind) ? b.borrower_kind : 'siswa';
+      const className = kind === 'siswa' ? clean(b.borrower_class, 40) : '';
+      const contact = clean(b.borrower_contact, 80);
+      const bookId = parseInt(b.book_id, 10);
+      const bookTitle = clean(b.book_title, 200);
+      const notes = clean(b.notes, 300);
+      if (!name || name.length < 2) return fail(res, 400, 'Nama peminjam wajib diisi.');
+      if (kind === 'siswa' && !className) return fail(res, 400, 'Kelas wajib diisi untuk pelajar.');
+      if (!contact || contact.length < 6) return fail(res, 400, 'Nomor WhatsApp atau email wajib diisi agar pustakawan dapat menghubungi Anda.');
+      if (!Number.isFinite(bookId) && !bookTitle) return fail(res, 400, 'Pilih buku dari katalog atau tulis judul buku yang ingin dipinjam.');
+      const row = {
+        borrower_name: name,
+        borrower_kind: kind,
+        borrower_class: className || null,
+        borrower_contact: contact,
+        ...(Number.isFinite(bookId) ? { book_id: bookId } : { book_title: bookTitle }),
+        status: 'pending',
+        notes: notes || null,
+      };
+      const { error } = await supabase.from('reservations').insert(row);
+      if (error) {
+        if (String(error.message).includes('borrower_kind') || String(error.message).includes('book_title')) {
+          // Kolom belum ada (migrasi v11 belum dijalankan): coba tanpa kolom baru.
+          const { error: e2 } = await supabase.from('reservations').insert({ borrower_name: name, status: 'pending', notes: `${kind}${className ? ' ' + className : ''} · kontak ${contact} · ${bookTitle || ('buku #' + bookId)}. ${notes || ''}`.slice(0, 300) });
+          if (e2) throw e2;
+        } else throw error;
+      }
+      await notifyAdmins('library', `Pengajuan peminjaman buku dari ${name}`, `${kind}${className ? ` (${className})` : ''} · ${bookTitle || ('buku #' + bookId)} · kontak ${contact}. Perlu keputusan terima/tolak di Sirkulasi Perpustakaan.`, `/admin/library/circulation`);
+      return res.status(201).json({ ok: true });
     }
 
     if (form === 'survey') {
@@ -238,6 +303,7 @@ export default async function handler(req, res) {
       if (!Number.isFinite(rating) || rating < 1 || rating > 5) return fail(res, 400, 'Penilaian harus antara 1 sampai 5.');
       const { error } = await supabase.from('satisfaction_surveys').insert({ service_type: serviceType, ticket_code: clean(b.ticket_code, 40) || null, rating, comment: clean(b.comment, 1000) });
       if (error) throw error;
+      await notifyAdmins('survey', `Ulasan baru: ${rating}/5 ${serviceType}`, clean(b.comment, 1000) || 'Tanpa komentar. Terlihat di bagian Ulasan admin.', `/admin/ulasan`);
       return res.status(201).json({ ok: true });
     }
 

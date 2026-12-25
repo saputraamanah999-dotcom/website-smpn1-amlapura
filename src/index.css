@@ -83,6 +83,22 @@
 .hero-title { font-size: clamp(1.5rem, 7.2vw, 2rem); }
 @media (min-width: 640px) { .hero-title { font-size: clamp(2.25rem, 5vw, 3rem); } }
 @media (min-width: 1024px) { .hero-title { font-size: 3.4rem; } }
+/* Judul hero: kata muncul berurutan (fade+naik) lalu coretan emas tergambar */
+@keyframes heroWordIn { from { opacity: 0; transform: translateY(0.45em); filter: blur(3px); } to { opacity: 1; transform: none; filter: blur(0); } }
+.hero-word { display: inline-block; opacity: 0; animation: heroWordIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) var(--d, 0s) both; }
+.hero-stroke {
+  position: relative;
+  display: block;
+  width: min(58%, 300px);
+  height: 5px;
+  margin-top: 0.9rem;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--color-gold), transparent 92%);
+  transform-origin: left center;
+  animation: heroStrokeDraw 0.7s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes heroStrokeDraw { from { transform: scaleX(0); } to { transform: scaleX(1); } }
+@media (prefers-reduced-motion: reduce) { .hero-word, .hero-stroke { animation: none; opacity: 1; } }
 
 /* Pola geometris halus untuk hero dan blok ajakan — TANPA gambar bangunan.
    Titik-titik dan garis lembut yang tidak mengganggu foto latar. */
@@ -97,6 +113,12 @@
   background-image: linear-gradient(115deg, transparent 0 46%, rgba(232, 185, 35, 0.16) 46% 47%, transparent 47% 96%, rgba(255, 255, 255, 0.10) 96% 97%, transparent 97%);
   background-size: 90px 90px;
 }
+
+/* Angka 404 mengambang lembut (halaman tidak ditemukan) — hanya transform. */
+@keyframes floatY { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-12px); } }
+.float-404 { animation: floatY 3.4s ease-in-out infinite; }
+.float-404-slow { animation: floatY 4.2s ease-in-out 0.6s infinite; }
+@media (prefers-reduced-motion: reduce) { .float-404, .float-404-slow { animation: none; } }
 
 /* Optional anti-copy deterrent (public pages only, toggled in Pengaturan) */
 .content-protected, .content-protected * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
@@ -141,6 +163,30 @@
 /* Subtle entrance animation (disabled for reduced motion) */
 @keyframes rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: translateY(0); } }
 .rise { animation: rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
+/* ANIMASI MASUK SEKALI PER REFRESH: .rise-once hanya menganimasikan saat
+   pertama kali tampil; kelas dipindah oleh JS setelah selesai sehingga
+   pergantian slide/tap tidak memutar ulang animasi (tidak “muncul-muncul”). */
+.rise-once { animation: rise 0.6s cubic-bezier(0.22, 1, 0.36, 1) both; }
+/* STAGGER CASCADE — skeleton/kartu muncul berurutan dari atas ke bawah,
+   dipakai di semua daftar (berita, mading, galeri, hasil pencarian). */
+@keyframes cascadeIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: none; } }
+/* fill: backwards (bukan both) agar setelah animasi selesai elemen kembali ke
+   gaya normal — hover lift (translate) pada kartu tetap berfungsi. */
+.stagger-cascade > * { animation: cascadeIn 0.45s cubic-bezier(0.22, 1, 0.36, 1) backwards; }
+.stagger-cascade > *:nth-child(1) { animation-delay: 0.03s; }
+.stagger-cascade > *:nth-child(2) { animation-delay: 0.09s; }
+.stagger-cascade > *:nth-child(3) { animation-delay: 0.15s; }
+.stagger-cascade > *:nth-child(4) { animation-delay: 0.21s; }
+.stagger-cascade > *:nth-child(5) { animation-delay: 0.27s; }
+.stagger-cascade > *:nth-child(6) { animation-delay: 0.33s; }
+.stagger-cascade > *:nth-child(7) { animation-delay: 0.39s; }
+.stagger-cascade > *:nth-child(8) { animation-delay: 0.45s; }
+.stagger-cascade > *:nth-child(9) { animation-delay: 0.51s; }
+.stagger-cascade > *:nth-child(10) { animation-delay: 0.57s; }
+.stagger-cascade > *:nth-child(n+11) { animation-delay: 0.63s; }
+@media (prefers-reduced-motion: reduce) {
+  .stagger-cascade > * { opacity: 1; animation: none; }
+}
 @keyframes shimmer { 100% { transform: translateX(100%); } }
 @keyframes ticker { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
 .ticker-track { display: inline-flex; align-items: center; min-width: 200%; animation: ticker 28s linear infinite; }
@@ -303,11 +349,31 @@ button:active:not(:disabled) { transform: scale(.96); }
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  border: 3px solid rgba(18, 53, 91, 0.12);
-  border-top-color: var(--color-gold);
-  border-right-color: var(--color-sky);
-  animation: putar 1s linear infinite;
+  border: 3px solid rgba(18, 53, 91, 0.1);
 }
+/* ASSEMBLY: dua busur emas & biru bergerak dari sisi berlawanan lalu menutup melingkar */
+.boot-ring::before, .boot-ring::after {
+  content: "";
+  position: absolute;
+  inset: -3px;
+  border-radius: 50%;
+  border: 3px solid transparent;
+}
+.boot-ring::before {
+  border-top-color: var(--color-gold);
+  border-right-color: var(--color-gold);
+  transform: rotate(0deg);
+  animation: bootArcA 1.15s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+.boot-ring::after {
+  border-bottom-color: var(--color-sky);
+  border-left-color: var(--color-sky);
+  transform: rotate(180deg);
+  animation: bootArcB 1.15s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+@keyframes bootArcA { 0% { transform: rotate(-95deg); opacity: 0; } 55% { opacity: 1; } 100% { transform: rotate(0deg); } }
+@keyframes bootArcB { 0% { transform: rotate(275deg); opacity: 0; } 55% { opacity: 1; } 100% { transform: rotate(180deg); } }
+/* Logo "dirakit": terbuka dari tengah, mengambang halus setelah tersusun */
 .boot-logo {
   width: 66px;
   height: 66px;
@@ -316,7 +382,14 @@ button:active:not(:disabled) { transform: scale(.96); }
   object-fit: contain;
   background: #fff;
   box-shadow: 0 10px 26px -16px rgba(18, 53, 91, 0.35), 0 0 0 1px rgba(18, 53, 91, 0.06);
-  animation: bootFloat 2.8s ease-in-out infinite;
+  clip-path: inset(0 50% 0 50%);
+  transform: scale(0.86);
+  animation: bootAssemble 0.9s cubic-bezier(0.22, 1, 0.36, 1) 0.35s both, bootFloat 2.8s ease-in-out 1.4s infinite;
+}
+@keyframes bootAssemble {
+  0% { clip-path: inset(0 50% 0 50%); transform: scale(0.86); filter: blur(2px); }
+  60% { clip-path: inset(0 0 0 0); transform: scale(1.04); filter: blur(0); }
+  100% { clip-path: inset(0 0 0 0); transform: scale(1); }
 }
 .boot-name {
   position: relative;
@@ -327,7 +400,24 @@ button:active:not(:disabled) { transform: scale(.96); }
   letter-spacing: -0.01em;
   text-align: center;
   text-wrap: balance;
+  opacity: 0;
+  animation: bootFadeUp 0.6s cubic-bezier(0.22, 1, 0.36, 1) 0.9s both;
 }
+/* Coretan emas di bawah nama — tergambar setelah logo tersusun */
+.boot-name::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  bottom: -7px;
+  width: 0;
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, var(--color-gold), var(--color-sky));
+  transform: translateX(-50%);
+  animation: bootUnderline 0.55s cubic-bezier(0.22, 1, 0.36, 1) 1.25s both;
+}
+@keyframes bootUnderline { to { width: 72%; } }
+@keyframes bootFadeUp { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
 .boot-tagline {
   margin-top: 0.15rem;
   font-size: 0.66rem;
@@ -345,7 +435,8 @@ button:active:not(:disabled) { transform: scale(.96); }
 @keyframes bootFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }
 @keyframes bootPulse { 0%, 100% { transform: scale(1); opacity: 0.75; } 50% { transform: scale(1.12); opacity: 1; } }
 @media (prefers-reduced-motion: reduce) {
-  .boot-ring, .boot-logo, .boot-glow { animation: none; }
+  .boot-ring, .boot-ring::before, .boot-ring::after, .boot-logo, .boot-glow, .boot-name { animation: none; }
+  .boot-logo { clip-path: none; transform: none; opacity: 1; }
   .boot-bar span { transition: none; }
   .boot-screen { transition: none; }
 }

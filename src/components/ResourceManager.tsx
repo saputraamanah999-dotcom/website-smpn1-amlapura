@@ -681,7 +681,7 @@ export default function ResourceManager({ config }: { config: ResourceConfig }) 
           <div className="rounded-2xl border border-line bg-mist/50 p-4 text-[13px] leading-relaxed text-slate-600">
             <p className="font-semibold text-navy">Kolom yang dikenali</p>
             <p className="mt-1 break-words font-mono text-[12px]">{importColumns.join('; ')}</p>
-            <p className="mt-2">Pemisah kolom boleh koma (,) atau titik koma (;). Baris pertama harus berisi nama kolom. Data contoh wajib diberi label Contoh.</p>
+            <p className="mt-2">Pemisah kolom boleh koma (,) atau titik koma (;). Baris pertama harus berisi nama kolom. Gunakan kolom is_placeholder untuk menandai konten contoh (penanda internal).</p>
           </div>
           <Field label="Berkas CSV" hint="Maksimal 1 MB dan 500 baris per impor.">
             <Input type="file" accept=".csv,text/csv" onChange={(e) => void onImportFile(e.target.files?.[0] || null)} />

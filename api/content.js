@@ -42,17 +42,18 @@ export default async function handler(req, res) {
   const g = await guard(req, 'content');
   if (g) return res.status(g.status).json({ error: g.message });
   try {
-    const resource = req.query.resource;
+    const resource = req.query.resource || req.body?.resource || '';
 
     if (req.method === 'POST') {
       if (resource === 'document_download' && req.body?.id) {
+        // Toleran: id boleh string/angka. Hitung hanya sekali per unduhan.
         const { data: doc } = await supabase.from('documents').select('download_count,is_published').eq('id', req.body.id).maybeSingle();
         if (doc?.is_published) {
           await supabase.from('documents').update({ download_count: (doc.download_count || 0) + 1 }).eq('id', req.body.id);
         }
         return res.status(200).json({ ok: true });
       }
-      return fail(res, 405, 'Metode tidak diizinkan.');
+      return fail(res, 404, 'Permintaan tidak dikenal.');
     }
     if (req.method !== 'GET') return fail(res, 405, 'Metode tidak diizinkan.');
 

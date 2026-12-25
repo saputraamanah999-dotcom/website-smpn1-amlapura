@@ -57,6 +57,7 @@ function HomeSkeleton() {
 function HeroSlider({ slides, settings, teachers = [] }: { slides: any[]; settings: Record<string, string>; teachers?: any[] }) {
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const [heroSwapped, setHeroSwapped] = useState(false);
   const touchX = useRef<number | null>(null);
   const reduceMotion = useMediaQuery('(prefers-reduced-motion: reduce)');
   const list = useMemo(() => {
@@ -75,6 +76,13 @@ function HeroSlider({ slides, settings, teachers = [] }: { slides: any[]; settin
     const t = setTimeout(() => setIndex(0), 0);
     return () => clearTimeout(t);
   }, [index, list.length]);
+
+  // Animasi masuk hanya SEKALI per refresh: setelah selesai, kelas rise-once
+  // dilepas sehingga pergantian slide berikutnya terjadi mulus tanpa replai.
+  useEffect(() => {
+    const t = setTimeout(() => setHeroSwapped(true), 1300);
+    return () => clearTimeout(t);
+  }, []);
 
   const s = list[Math.min(index, list.length - 1)] || list[0];
   const go = (dir: 1 | -1) => setIndex((v) => (v + dir + list.length) % list.length);
@@ -111,13 +119,14 @@ function HeroSlider({ slides, settings, teachers = [] }: { slides: any[]; settin
       aria-roledescription="carousel"
       aria-label="Sorotan beranda"
     >
-      {/* Latar belakang full-bleed: foto yang diunggah admin (atau watermark logo
-          transparan) menutupi seluruh hero, dengan opasitas yang bisa diatur
-          sampai 100%. Pola halus juga full-bleed, bukan hanya di sisi kanan. */}
+      {/* Latar belakang full-bleed. Urutan layer: gradien dasar → foto bg admin (TANPA watermark
+          di atasnya; watermark hanya dipakai saat foto kosong) → pola halus → gradien keterbacaan → konten.
+          Foto memakai object-cover penuh dengan titik fokus 60% tengah di ponsel agar objek utama
+          tetap terlihat, lalu kembali ke posisi tengah di layar sm ke atas. */}
       <div className="absolute inset-0 overflow-hidden" aria-hidden="true">
         <div className="absolute inset-0" style={{ background: `radial-gradient(900px 460px at 86% -10%, rgba(232,185,35,0.26), transparent 62%), linear-gradient(118deg, ${heroWarna1} 0%, ${heroWarna2} 100%)` }} />
         {bgPhoto ? (
-          <img src={bgPhoto} alt="" className="absolute inset-0 h-full w-full object-cover" style={{ opacity: bgOpacity }} loading="eager" />
+          <img src={bgPhoto} alt="" className="absolute inset-0 h-full w-full object-cover object-[60%_center] sm:object-center" style={{ opacity: bgOpacity }} loading="eager" />
         ) : (
           <img src="/logo-watermark.png" alt="" className="absolute inset-0 m-auto h-full w-full object-contain object-center p-6 sm:p-10 lg:p-16" style={{ opacity: bgOpacity }} loading="eager" />
         )}
@@ -132,11 +141,18 @@ function HeroSlider({ slides, settings, teachers = [] }: { slides: any[]; settin
 
       <div className="container-school relative flex flex-1 items-center py-12 pb-28 sm:py-16 md:pb-16">
         <div className="grid w-full gap-10 lg:grid-cols-[1.2fr_0.8fr] lg:items-center">
-          <div key={`slide-${s.id}-${index}`} className="rise min-w-0">
+          <div key={`slide-${s.id}-${index}`} className={cn('min-w-0', !heroSwapped && 'rise-once')}>
             <p className="inline-flex items-center gap-2 text-[13px] font-semibold text-gold">
               <span className="h-1.5 w-1.5 rounded-full bg-gold" /> Portal Resmi{settings.motto ? ' · Gratha Jnana' : ''}
             </p>
-            <h1 className="hero-title mt-4 text-balance font-bold leading-[1.05]">{s.title}</h1>
+            <h1 className="hero-title mt-4 text-balance font-bold leading-[1.05]">
+              {!heroSwapped
+                ? s.title.split(' ').map((w: string, i: number) => (
+                    <span key={`${s.id}-${i}`} className="hero-word" style={{ '--d': `${0.15 + i * 0.06}s` } as React.CSSProperties}>{w}{' '}</span>
+                  ))
+                : s.title}
+              {!heroSwapped && <span className="hero-stroke" aria-hidden="true" />}
+            </h1>
             {s.subtitle && <p className="mt-4 max-w-xl text-[16px] leading-relaxed text-white/85 sm:text-[18px]">{s.subtitle}</p>}
             <div className="mt-7 flex flex-wrap gap-3">
               {s.cta_url && s.cta_label && (
@@ -233,7 +249,6 @@ function NewsCard({ n }: { n: any }) {
         {n.cover_url ? <img src={n.cover_url} alt={n.title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" /> : <div className="flex h-full items-center justify-center text-academic"><Icon name="newspaper" className="h-10 w-10 opacity-40" /></div>}
         <div className="absolute left-3 top-3 flex flex-wrap gap-1.5">
           {n.news_categories?.name && <Badge tone="navy" className="bg-white/95">{n.news_categories.name}</Badge>}
-          {n.is_placeholder && <Badge tone="gold" className="bg-white/95">Contoh</Badge>}
         </div>
       </div>
       <div className="flex flex-1 flex-col p-5">
@@ -248,14 +263,27 @@ function NewsCard({ n }: { n: any }) {
 
 function ProgramCard({ p }: { p: any }) {
   const meta = [publicText(p.coach) ? { icon: 'user', text: publicText(p.coach) } : null, publicText(p.schedule) ? { icon: 'clock', text: publicText(p.schedule) } : null].filter(Boolean) as { icon: string; text: string }[];
+  const catLabel = p.category === 'ekstrakurikuler' ? 'Ekstrakurikuler' : p.category === 'unggulan' ? 'Program Unggulan' : p.category === 'projek' ? 'Projek' : p.category;
   return (
     <Card className="group flex h-full flex-col overflow-hidden">
-      <div className="relative h-40 overflow-hidden bg-softblue">
-        {p.image_url ? <img src={p.image_url} alt={p.title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" /> : <div className="flex h-full w-full items-center justify-center bg-gradient-to-br from-softblue to-white text-academic"><Icon name="trophy" className="h-10 w-10 opacity-50" /></div>}
-        <div className="absolute left-3 top-3"><Badge tone="navy" className="bg-white/95">{p.category === 'ekstrakurikuler' ? 'Ekstrakurikuler' : p.category === 'unggulan' ? 'Program Unggulan' : p.category === 'projek' ? 'Projek' : p.category}</Badge></div>
-      </div>
+      {p.image_url && (
+        <div className="relative h-40 overflow-hidden bg-softblue">
+          <img src={p.image_url} alt={p.title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" />
+          <div className="absolute left-3 top-3"><Badge tone="navy" className="bg-white/95">{catLabel}</Badge></div>
+        </div>
+      )}
       <div className="flex flex-1 flex-col p-5">
-        <h3 className="line-clamp-2 text-[17px] font-bold leading-snug text-navy">{p.title}</h3>
+        <div className="flex items-start gap-3">
+          {!p.image_url && (
+            <span aria-hidden="true" className="flex h-12 w-12 shrink-0 items-center justify-center rounded-xl bg-softblue text-academic transition-colors group-hover:bg-navy group-hover:text-gold">
+              <Icon name={p.category === 'ekstrakurikuler' ? 'target' : 'sparkles'} className="h-5 w-5" />
+            </span>
+          )}
+          <div className="min-w-0 flex-1">
+            {!p.image_url && <Badge tone="navy">{catLabel}</Badge>}
+            <h3 className={cn('line-clamp-2 text-[17px] font-bold leading-snug text-navy', !p.image_url && 'mt-1.5')}>{p.title}</h3>
+          </div>
+        </div>
         <p className="mt-2 line-clamp-2 text-[15px] leading-relaxed text-slate-600">{stripHtml(p.description, 130)}</p>
         {meta.length > 0 && (
           <div className="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-[13px] text-muted">
@@ -444,7 +472,6 @@ export default function Home() {
                 <div className="absolute inset-x-0 bottom-0 p-5 sm:p-8">
                   <div className="flex flex-wrap items-center gap-2">
                     {lead.news_categories?.name && <Badge tone="white">{lead.news_categories.name}</Badge>}
-                    {lead.is_placeholder && <Badge tone="gold">Contoh</Badge>}
                     <span className="text-[13px] text-white/70">{fmtDate(lead.published_at)}</span>
                   </div>
                   <h3 className="mt-3 max-w-2xl text-balance font-display text-[24px] font-bold leading-tight text-white sm:text-[34px]">{lead.title}</h3>
@@ -698,12 +725,12 @@ export default function Home() {
       {/* 13. FASILITAS */}
       {on('facilities') && facilities.length > 0 && (
         <section className="container-school py-12 sm:py-16" data-reveal>
-          <SectionHeading eyebrow="Sarana" title={t('facilities', 'Fasilitas')} description="Sarana dan prasarana pendukung pembelajaran. Entri bertanda Contoh menunggu verifikasi sekolah." action={seeAll('/profil', 'Lihat semua')} />
+          <SectionHeading eyebrow="Sarana" title={t('facilities', 'Fasilitas')} description="Sarana dan prasarana pendukung pembelajaran." action={seeAll('/profil', 'Lihat semua')} />
           <Carousel ariaLabel="Fasilitas sekolah">
             {facilities.slice(0, lim('facilities', 8)).map((f: any) => (
               <Card key={f.id} className="flex h-full flex-col overflow-hidden">
                 <div className="h-40 bg-softblue">
-                  {f.image_url ? <img src={f.image_url} alt={`${f.name} (foto placeholder)`} className="h-full w-full object-cover" loading="lazy" /> : <div className="flex h-full items-center justify-center text-academic"><Icon name="school" className="h-10 w-10 opacity-40" /></div>}
+                  {f.image_url ? <img src={f.image_url} alt={f.name} className="h-full w-full object-cover" loading="lazy" /> : <div className="flex h-full items-center justify-center text-academic"><Icon name="school" className="h-10 w-10 opacity-40" /></div>}
                 </div>
                 <div className="flex flex-1 flex-col p-5">
                   <div className="flex items-center justify-between gap-2">
@@ -723,9 +750,9 @@ export default function Home() {
         <section className="bg-tint py-12 sm:py-16" data-reveal>
           <div className="container-school">
             <SectionHeading eyebrow="Media" title={t('gallery', 'Galeri Foto')} description="Album dokumentasi kegiatan sekolah." action={seeAll('/galeri', 'Lihat semua album')} />
-            <Carousel ariaLabel="Galeri foto" itemClass="w-[80%] sm:w-[45%] lg:w-[31.5%] xl:w-[23.5%]">
+            <Carousel ariaLabel="Galeri foto" zoomable itemClass="w-[80%] sm:w-[45%] lg:w-[31.5%] xl:w-[23.5%]">
               {galleries.slice(0, lim('gallery', 8)).map((g: any) => (
-                <Link key={g.id} to={`/galeri/${g.slug}`} className="group relative block h-64 overflow-hidden rounded-[1.75rem] bg-navy shadow-[var(--shadow-card)]">
+                <Link key={g.id} to={`/galeri/${g.slug}`} className="group relative block h-56 overflow-hidden rounded-[1.75rem] bg-navy shadow-[var(--shadow-card)] sm:h-64">
                   {g.cover_url ? <img src={g.cover_url} alt={g.title} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" /> : <div className="flex h-full items-center justify-center text-white/40"><Icon name="image" className="h-10 w-10" /></div>}
                   <div className="absolute inset-0 bg-gradient-to-t from-navy-deep/90 via-navy-deep/25 to-transparent" />
                   <div className="absolute inset-x-0 bottom-0 p-4">
@@ -783,7 +810,7 @@ export default function Home() {
                   </div>
                   <p className="mt-2 line-clamp-2 text-[14px] font-bold leading-snug text-navy">{b.title}</p>
                   <p className="mt-0.5 line-clamp-1 text-[12.5px] text-muted">{b.author || 'Penulis belum diisi'}</p>
-                  <p className="mt-1 text-[12.5px] font-semibold text-academic">{(b.available_copies ?? 0) > 0 ? `Tersedia ${b.available_copies}/${b.total_copies}` : 'Stok habis'}</p>
+                  <p className="mt-1 text-[12.5px] font-semibold text-academic">{(b.available_copies ?? 0) > 0 ? `Tersedia ${b.available_copies}/${b.total_copies}` : 'Tidak tersedia'}</p>
                   <span className="mt-1.5 inline-flex items-center gap-1 text-[13px] font-semibold text-academic">Baca selengkapnya <Icon name="arrow-right" className="h-3.5 w-3.5" /></span>
                 </Link>
               ))}

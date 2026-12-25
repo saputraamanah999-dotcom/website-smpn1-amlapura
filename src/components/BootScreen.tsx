@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
+import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { useSite } from '../contexts/SiteContext';
 import { useAuth } from '../contexts/AuthContext';
+import SchoolKid from './SchoolKid';
 import { cn } from './ui';
 
 /**
@@ -21,6 +23,15 @@ export default function BootScreen() {
   const [fontsReady, setFontsReady] = useState(false);
   const [phase, setPhase] = useState<'show' | 'fade' | 'done'>('show');
   const [percent, setPercent] = useState(0);
+  const [kidIn, setKidIn] = useState(false);
+  const reduceMotion = useReducedMotion();
+
+  // Karakter sapa kecil: muncul setelah logo tersusun (sekitar 2,2 detik)
+  // lalu mengikuti layar boot memudar — hanya di boot screen, tetap ringan.
+  useEffect(() => {
+    const t = setTimeout(() => setKidIn(true), 2200);
+    return () => clearTimeout(t);
+  }, []);
 
   useEffect(() => {
     const min = setTimeout(() => setMinElapsed(true), 5000);
@@ -86,6 +97,27 @@ export default function BootScreen() {
       </div>
       <p className="boot-name">{name}</p>
       <p className="boot-tagline">Portal resmi · Gratha Jnana</p>
+      <AnimatePresence>
+        {kidIn && (
+          <motion.div
+            initial={reduceMotion ? false : { opacity: 0, y: 14, scale: 0.92 }}
+            animate={reduceMotion ? undefined : { opacity: 1, y: 0, scale: 1 }}
+            exit={{ opacity: 0 }}
+            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+            className="mt-3 flex items-end gap-3"
+          >
+            <SchoolKid mode="greet" className="w-20 shrink-0" />
+            <motion.span
+              initial={reduceMotion ? false : { opacity: 0, x: -8 }}
+              animate={reduceMotion ? undefined : { opacity: 1, x: 0 }}
+              transition={{ delay: 0.28, duration: 0.4 }}
+              className="mb-5 rounded-2xl rounded-bl-md border border-line bg-white/95 px-3 py-2 text-[11.5px] font-semibold leading-snug text-navy shadow-[0_10px_28px_-18px_rgba(18,53,91,0.35)]"
+            >
+              Selamat datang di website kami!
+            </motion.span>
+          </motion.div>
+        )}
+      </AnimatePresence>
       <p className="boot-pct" aria-hidden="true">{shownPercent}%</p>
       <div className="boot-bar" aria-hidden="true">
         <span style={{ width: `${shownPercent}%` }} />

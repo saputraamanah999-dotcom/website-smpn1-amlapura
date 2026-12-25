@@ -175,7 +175,7 @@ export default function Reviews() {
                         <p className="mt-3 whitespace-pre-line text-[14px] leading-relaxed text-slate-600">{r.body}</p>
                         {r.reply && (
                           <div className="mt-3 rounded-xl bg-softblue p-3">
-                            <p className="flex items-center gap-1.5 text-[11px] font-bold uppercase tracking-wide text-academic">Balasan sekolah <VerifiedBadge size={14} /></p>
+                            <p className="text-[11px] font-bold uppercase tracking-wide text-academic">Balasan sekolah</p>
                             <p className="mt-1 whitespace-pre-line text-[13px] leading-relaxed text-navy">{r.reply}</p>
                           </div>
                         )}

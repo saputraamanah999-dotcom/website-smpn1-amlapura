@@ -26,6 +26,7 @@ export const ADMIN_NAV: NavGroup[] = [
     { label: 'OSIS', to: '/admin/osis', icon: 'flag', perm: 'profile.manage' },
     { label: 'Halaman', to: '/admin/cms/pages', icon: 'file-text', perm: 'pages.manage' },
     { label: 'Berita', to: '/admin/cms/news', icon: 'newspaper', perm: 'news.manage' },
+    { label: 'Komentar Berita', to: '/admin/cms/comments', icon: 'quote', perm: 'news.manage' },
     { label: 'Kategori Berita', to: '/admin/cms/news-categories', icon: 'tag', perm: 'news.manage' },
     { label: 'Banner & Popup', to: '/admin/cms/banners', icon: 'megaphone', perm: 'announcements.manage' },
     { label: 'Pengumuman', to: '/admin/cms/announcements', icon: 'inbox', perm: 'announcements.manage' },
@@ -103,6 +104,11 @@ export default function AdminLayout() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [notifs, setNotifs] = useState<any[]>([]);
   const [profileOpen, setProfileOpen] = useState(false);
+  // Lonceng notifikasi kiriman publik (tabel admin_notifications, migrasi v11).
+  const [adminAvail, setAdminAvail] = useState<boolean | null>(null);
+  const [adminNotifs, setAdminNotifs] = useState<any[]>([]);
+  const [adminUnread, setAdminUnread] = useState(0);
+  const [adminOpen, setAdminOpen] = useState(false);
 
   const visibleNav = useMemo(
     () => ADMIN_NAV.map((g) => ({ ...g, items: g.items.filter((i) => can(i.perm)) })).filter((g) => g.items.length),
@@ -116,21 +122,24 @@ export default function AdminLayout() {
     setDrawer(false);
     setNotifOpen(false);
     setProfileOpen(false);
+    setAdminOpen(false);
   }, [location.pathname]);
 
   // Close notification/profile panels when tapping or clicking outside of them.
   useEffect(() => {
-    if (!notifOpen && !profileOpen) return;
+    if (!notifOpen && !profileOpen && !adminOpen) return;
     const onDown = (e: PointerEvent) => {
       const el = e.target as HTMLElement | null;
       if (el && el.closest('[data-admin-popover]')) return;
       setNotifOpen(false);
       setProfileOpen(false);
+      setAdminOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Escape') {
         setNotifOpen(false);
         setProfileOpen(false);
+        setAdminOpen(false);
       }
     };
     document.addEventListener('pointerdown', onDown);
@@ -139,7 +148,7 @@ export default function AdminLayout() {
       document.removeEventListener('pointerdown', onDown);
       document.removeEventListener('keydown', onKey);
     };
-  }, [notifOpen, profileOpen]);
+  }, [notifOpen, profileOpen, adminOpen]);
 
   const loadNotifs = async () => {
     try {
@@ -154,6 +163,58 @@ export default function AdminLayout() {
     if (me) void loadNotifs();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [me?.user?.id]);
+
+  // Notifikasi kiriman publik utk staf (op=admin_notifs): polling 15 detik +
+  // refresh setiap kali route admin berubah. Bila tabel belum dibuat
+  // (available=false) lonceng tidak dirender sama sekali.
+  const loadAdminNotifs = async () => {
+    try {
+      const res = await get<any>('/api/core?op=admin_notifs');
+      if (res && res.available === false) {
+        setAdminAvail(false);
+        return;
+      }
+      setAdminAvail(true);
+      setAdminNotifs(Array.isArray(res?.data) ? res.data : []);
+      setAdminUnread(Number(res?.unread) || 0);
+    } catch {
+      /* diamkan — polling berikutnya akan mencoba lagi */
+    }
+  };
+
+  useEffect(() => {
+    if (!me) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    void loadAdminNotifs();
+    const timer = setInterval(() => void loadAdminNotifs(), 15000);
+    return () => clearInterval(timer);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [me?.user?.id, location.pathname]);
+
+  const checkAdminNotif = async (n: any) => {
+    setAdminOpen(false);
+    if (!n.is_checked) {
+      setAdminNotifs((list) => list.map((x) => (x.id === n.id ? { ...x, is_checked: true } : x)));
+      setAdminUnread((u) => Math.max(0, u - 1));
+      try {
+        await post('/api/core?op=admin_notifs', { action: 'check', id: n.id });
+      } catch {
+        /* diamkan */
+      }
+    }
+    if (n.link) navigate(n.link);
+  };
+
+  const checkAllAdminNotifs = async () => {
+    try {
+      await post('/api/core?op=admin_notifs', { action: 'check-all' });
+      setAdminNotifs((list) => list.map((x) => ({ ...x, is_checked: true })));
+      setAdminUnread(0);
+      toast.success('Semua notifikasi ditandai sudah dicek.');
+    } catch (e: any) {
+      toast.error(e?.message || 'Gagal memperbarui notifikasi.');
+    }
+  };
 
   const unread = notifs.filter((n) => !n.is_read).length;
 
@@ -277,6 +338,38 @@ export default function AdminLayout() {
               <Icon name="search" className="h-4 w-4" /> Cari menu atau aksi…
               <kbd className="ml-auto rounded-md border border-line bg-mist px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">Ctrl K</kbd>
             </button>
+            {adminAvail && (
+              <div className="relative" data-admin-popover>
+                <button type="button" onClick={() => { setAdminOpen((o) => !o); setNotifOpen(false); setProfileOpen(false); if (!adminOpen) void loadAdminNotifs(); }} aria-label="Notifikasi kiriman publik" aria-expanded={adminOpen} className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-white text-navy hover:bg-softblue">
+                  <Icon name="bell" className="h-[18px] w-[18px]" />
+                  {adminUnread > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">{adminUnread > 99 ? '99+' : adminUnread}</span>}
+                </button>
+                {adminOpen && (
+                  <div className="fixed inset-x-2 top-[72px] z-50 flex flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-[var(--shadow-glass)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-80">
+                    <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
+                      <p className="text-sm font-bold text-navy">Notifikasi Kiriman</p>
+                      <button type="button" onClick={checkAllAdminNotifs} className="min-h-9 rounded-lg px-2 text-xs font-semibold text-academic hover:bg-softblue hover:underline">Tandai semua sudah dicek</button>
+                    </div>
+                    <div className="max-h-96 overflow-y-auto overscroll-contain">
+                      {adminNotifs.length === 0 ? (
+                        <p className="px-4 py-8 text-center text-sm text-muted">Tidak ada pesan baru</p>
+                      ) : (
+                        adminNotifs.map((n) => (
+                          <button key={n.id} type="button" onClick={() => void checkAdminNotif(n)} className={cn('block w-full border-b border-line/70 px-4 py-3 text-left transition-colors last:border-0 hover:bg-softblue/60', !n.is_checked && 'bg-softblue/40')}>
+                            <span className="flex items-start gap-2">
+                              {!n.is_checked && <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-danger" />}
+                              <span className="min-w-0 flex-1 break-words text-[13.5px] font-bold leading-snug text-navy">{n.title}</span>
+                            </span>
+                            {n.detail && <span className="mt-0.5 block break-words text-[12.5px] leading-relaxed text-slate-600">{n.detail}</span>}
+                            <span className="mt-1 block text-[10.5px] text-muted">{timeAgo(n.created_at)}</span>
+                          </button>
+                        ))
+                      )}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
             <div className="relative" data-admin-popover>
               <button type="button" onClick={() => { setNotifOpen((o) => !o); setProfileOpen(false); if (!notifOpen) void loadNotifs(); }} data-tour="bell" aria-label="Notifikasi" aria-expanded={notifOpen} className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-white text-navy hover:bg-softblue">
                 <Icon name="bell" className="h-[18px] w-[18px]" />

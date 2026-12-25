@@ -73,7 +73,7 @@
       "sameAs": []
     }
     </script>
-  <style>.boot{position:fixed;inset:0;display:grid;place-items:center;background:#fff}.boot i{position:absolute;width:132px;height:132px;border-radius:50%;border:4px solid transparent;border-top-color:#e8b923;border-right-color:#3ba7e0;animation:putar 1s linear infinite}.boot img{width:88px}@keyframes putar{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.boot i{animation:none}}</style>
+  <style>.boot{position:fixed;inset:0;display:grid;place-items:center;background:#fff}.boot i{position:absolute;width:132px;height:132px;border-radius:50%;border:4px solid rgba(18,53,91,.08);border-top-color:#e8b923;border-right-color:#3ba7e0;animation:putar 1.4s linear infinite}.boot img{width:88px;clip-path:inset(0 50% 0 50%);animation:bootOpen .8s cubic-bezier(.22,1,.36,1) .2s both}@keyframes putar{to{transform:rotate(360deg)}}@keyframes bootOpen{to{clip-path:inset(0 0 0 0)}}@media(prefers-reduced-motion:reduce){.boot i,.boot img{animation:none}.boot img{clip-path:none}}</style>
   <script>
     // Failsafe boot: bila aplikasi gagal mount (mis. variabel Supabase belum diisi
     // atau SQL setup belum dijalankan), ganti spinner dengan pesan yang jelas.

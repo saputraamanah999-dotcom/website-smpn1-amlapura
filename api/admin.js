@@ -240,6 +240,15 @@ export default async function handler(req, res) {
 
       // create
       const payload = pickPayload(def, req.body || {});
+      // Penautan wali–siswa: admin boleh mengisi EMAIL wali, bukan UUID.
+      // API menerjemahkan email → id akun profil; pesan error jelas bila
+      // akun belum ada (dulu inilah penyebab “error ke database”).
+      if (resource === 'guardian_students' && payload.guardian_user_id && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(payload.guardian_user_id))) {
+        const emailKey = String(payload.guardian_user_id).trim().toLowerCase();
+        const { data: prof } = await supabase.from('profiles').select('id,email').ilike('email', emailKey).maybeSingle();
+        if (!prof) return fail(res, 400, `Akun wali dengan email “${emailKey}” belum terdaftar. Minta wali mendaftar akun portal terlebih dahulu, atau isi kolom Akun Wali dengan pilihan dari daftar.`);
+        payload.guardian_user_id = prof.id;
+      }
       for (const r of def.req || []) {
         if (payload[r] === undefined || payload[r] === null || payload[r] === '') {
           return fail(res, 400, `Kolom wajib belum diisi: ${r}`);
@@ -273,6 +282,13 @@ export default async function handler(req, res) {
       const payload = pickPayload(def, req.body || {});
       const rowErr = rowValidationError(def, payload);
       if (rowErr) return fail(res, 400, rowErr);
+      // Penautan wali–siswa saat ubah data: dukung email juga.
+      if (resource === 'guardian_students' && payload.guardian_user_id && !/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(payload.guardian_user_id))) {
+        const emailKey = String(payload.guardian_user_id).trim().toLowerCase();
+        const { data: prof } = await supabase.from('profiles').select('id,email').ilike('email', emailKey).maybeSingle();
+        if (!prof) return fail(res, 400, `Akun wali dengan email “${emailKey}” belum terdaftar.`);
+        payload.guardian_user_id = prof.id;
+      }
       if (resource === 'site_settings') {
         const lockedKeys = new Set(['school_name', 'watermark']);
         if (existing.key && lockedKeys.has(existing.key) && !ctx.roles.includes('super_admin')) {

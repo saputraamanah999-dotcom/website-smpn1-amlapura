@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Icon from '../../components/Icon';
-import { Badge, Button, Card, EmptyState, LinkButton, SectionHeading, Skeleton, cn } from '../../components/ui';
+import { Badge, Button, Card, LinkButton, SectionHeading, Skeleton, cn } from '../../components/ui';
 import { useFetch } from '../../lib/hooks';
 import { useAuth } from '../../contexts/AuthContext';
 import { fmtDate, fmtNumber, timeAgo } from '../../lib/format';
@@ -265,7 +265,23 @@ export default function Dashboard() {
       </div>
 
       {kpiCards.length === 0 && (
-        <EmptyState icon="dashboard" title="Dashboard Anda belum memiliki widget" description="Role Anda belum memiliki izin modul apa pun. Hubungi Super Admin untuk penugasan izin." />
+        <Card className="p-6">
+          <h2 className="text-lg font-bold text-navy">Dasbor Umum</h2>
+          <p className="mt-1 max-w-2xl text-sm text-muted">Statistik modul spesifik akan muncul setelah izin modul diberikan ke role Anda. Sementara itu, area berikut tetap dapat digunakan langsung.</p>
+          <div className="mt-4 grid grid-cols-2 gap-2.5 sm:grid-cols-4 [&>*]:min-w-0">
+            {[
+              { to: '/admin/modules', icon: 'list', label: 'Status Modul' },
+              { to: '/admin/notifications', icon: 'bell', label: 'Notifikasi' },
+              { to: '/admin/panduan', icon: 'help-circle', label: 'Panduan' },
+              { to: '/portal', icon: 'user', label: 'Portal Warga' },
+            ].map((a) => (
+              <Link key={a.to} to={a.to} className="group flex min-w-0 items-start gap-2.5 rounded-2xl border border-line bg-mist/40 px-3 py-3 text-[13px] font-semibold leading-snug text-navy transition-colors hover:border-academic/30 hover:bg-softblue">
+                <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-white text-academic shadow-sm transition-colors group-hover:bg-navy group-hover:text-gold"><Icon name={a.icon} className="h-4 w-4" /></span>
+                <span className="min-w-0 flex-1 break-words">{a.label}</span>
+              </Link>
+            ))}
+          </div>
+        </Card>
       )}
     </div>
   );

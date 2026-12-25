@@ -6,6 +6,46 @@ import { Badge, Button, Card, EmptyState, ErrorState, LinkButton, PageHero, Pagi
 import { useFetch } from '../../lib/hooks';
 import { fmtDate, stripHtml, videoPoster, youtubeId } from '../../lib/format';
 
+/**
+ * Thumbnail kartu video:
+ * - YouTube tanpa thumbnail admin → https://i.ytimg.com/vi/{id}/hqdefault.jpg (via videoPoster)
+ * - Video berkas (platform 'file' / mp4) → elemen <video> sebagai thumbnail (frame pertama,
+ *   tanpa kontrol, memvalidasi src) dengan poster admin bila tersedia + overlay ikon play
+ * - Sumber kosong / gagal dimuat → div fallback dengan ikon video
+ */
+function VideoThumb({ v }: { v: any }) {
+  const [failed, setFailed] = useState(false);
+  const url: string = v.url || '';
+  const isFile = v.platform === 'file' || /\.mp4(\?|#|$)/i.test(url);
+  const poster = videoPoster(v);
+
+  if (failed || (!poster && !isFile)) {
+    return (
+      <div className="absolute inset-0 flex items-center justify-center text-white/70">
+        <Icon name="video" className="h-10 w-10 opacity-70" />
+      </div>
+    );
+  }
+  if (isFile) {
+    return (
+      <>
+        <video
+          src={url}
+          poster={v.thumbnail_url || undefined}
+          muted
+          playsInline
+          preload="metadata"
+          onError={() => setFailed(true)}
+          aria-hidden="true"
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+        <span className="absolute inset-0 bg-navy-deep/20" aria-hidden="true" />
+      </>
+    );
+  }
+  return <img src={poster || undefined} alt="" onError={() => setFailed(true)} loading="lazy" className="absolute inset-0 h-full w-full object-cover opacity-90" />;
+}
+
 export function Gallery() {
   const [page, setPage] = useState(1);
   const { data, loading, error, reload } = useFetch<any>(`/api/content?resource=galleries&limit=9&page=${page}`);
@@ -15,8 +55,11 @@ export function Gallery() {
   const embed = useMemo(() => {
     if (!playing) return null;
     const yt = youtubeId(playing.url);
-    if (yt) return { type: 'iframe' as const, src: `https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&rel=0` };
-    if (/\.mp4(\?|$)/i.test(playing.url || '')) return { type: 'video' as const, src: playing.url };
+    // Autoplay saat dibuka: YouTube via parameter URL (tanpa mute paksa), Vimeo via player embed.
+    if (yt) return { type: 'iframe' as const, src: `https://www.youtube-nocookie.com/embed/${yt}?autoplay=1&mute=0&rel=0` };
+    const vm = String(playing.url || '').match(/vimeo\.com\/(?:video\/)?(\d+)/);
+    if (vm) return { type: 'iframe' as const, src: `https://player.vimeo.com/video/${vm[1]}?autoplay=1` };
+    if (playing.platform === 'file' || /\.mp4(\?|#|$)/i.test(playing.url || '')) return { type: 'video' as const, src: playing.url };
     return { type: 'link' as const, src: playing.url };
   }, [playing]);
 
@@ -42,7 +85,7 @@ export function Gallery() {
           <EmptyState icon="image" title="Belum ada album" description="Album dokumentasi kegiatan akan tampil setelah diunggah admin sekolah." />
         ) : (
           <>
-            <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+            <div className="stagger-cascade grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
               {(data?.data || []).map((g: any) => (
                 <Link key={g.id} to={`/galeri/${g.slug}`} className="group flex h-full flex-col overflow-hidden rounded-3xl border border-line bg-white shadow-[var(--shadow-card)] transition-all duration-300 hover:-translate-y-1 hover:shadow-[var(--shadow-lift)]">
                   {/* Kartu 3 foto bertumpuk ala polaroid; menyebar saat hover/disentuh; jumlah foto nyata dari API */}
@@ -86,13 +129,11 @@ export function Gallery() {
           ) : videos.length === 0 ? (
             <EmptyState className="mt-5" icon="video" title="Belum ada video resmi" description="Galeri video akan tampil setelah sekolah menambahkan tautan video resmi melalui Admin → Galeri Video. Siaran langsung dapat dilihat di halaman Live Streaming." action={<LinkButton to="/informasi/live" size="sm" variant="outline">Live Streaming</LinkButton>} />
           ) : (
-            <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {videos.map((v: any) => {
-                const poster = videoPoster(v);
-                return (
+            <div className="stagger-cascade mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
+              {videos.map((v: any) => (
                 <button key={v.id} type="button" onClick={() => setPlaying(v)} className="group overflow-hidden rounded-3xl border border-line bg-white text-left shadow-[var(--shadow-card)] transition-all hover:-translate-y-1 hover:shadow-[var(--shadow-lift)]">
                   <div className="relative flex h-44 items-center justify-center bg-gradient-to-br from-navy to-royal">
-                    {poster ? <img src={poster} alt={v.title} className="absolute inset-0 h-full w-full object-cover opacity-80" loading="lazy" /> : null}
+                    <VideoThumb key={`${v.id}:${v.url || ''}`} v={v} />
                     <span className="relative flex h-14 w-14 items-center justify-center rounded-full bg-white/90 text-navy shadow-lg transition-transform group-hover:scale-110"><Icon name="play" className="h-7 w-7" /></span>
                     {v.duration && <span className="absolute bottom-2 right-2 rounded-md bg-navy-deep/80 px-2 py-0.5 text-[11px] font-semibold text-white">{v.duration}</span>}
                   </div>
@@ -102,8 +143,7 @@ export function Gallery() {
                     {v.description && <p className="mt-1 line-clamp-2 text-[13px] text-slate-600">{v.description}</p>}
                   </div>
                 </button>
-                );
-              })}
+              ))}
             </div>
           )}
         </div>
@@ -117,7 +157,7 @@ export function Gallery() {
               <button type="button" onClick={() => setPlaying(null)} aria-label="Tutup pemutar video" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-white/10 hover:bg-white/20"><Icon name="x" className="h-5 w-5" /></button>
             </div>
             <div className="aspect-video w-full bg-black">
-              {embed.type === 'iframe' && <iframe src={embed.src} title={playing.title} className="h-full w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; picture-in-picture" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />}
+              {embed.type === 'iframe' && <iframe src={embed.src} title={playing.title} className="h-full w-full" allow="accelerometer; autoplay; clipboard-write; encrypted-media; fullscreen; picture-in-picture; web-share" allowFullScreen referrerPolicy="strict-origin-when-cross-origin" />}
               {embed.type === 'video' && <video src={embed.src} controls autoPlay playsInline className="h-full w-full" />}
               {embed.type === 'link' && (
                 <div className="flex h-full flex-col items-center justify-center gap-3 p-6 text-center text-white/80">
@@ -188,7 +228,7 @@ export function GalleryDetail() {
         {items.length === 0 ? (
           <EmptyState icon="image" title="Album masih kosong" description="Foto pada album ini belum diunggah." />
         ) : (
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
+          <div className="stagger-cascade grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 lg:grid-cols-4">
             {items.map((it, i) => (
               <button key={it.id} type="button" onClick={() => setIndex(i)} className="group relative aspect-[4/3] overflow-hidden rounded-2xl bg-softblue text-left focus-visible:outline-3">
                 <img src={it.media_url} alt={it.alt_text || it.caption || `Foto ${i + 1}`} className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105" loading="lazy" />

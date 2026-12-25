@@ -14,6 +14,27 @@ import StarRatingInput from '../../components/StarRatingInput';
 
 const COMPLAINT_CATEGORIES = ['Akademik', 'Kesiswaan', 'Sarana & Prasarana', 'Pelayanan Administrasi', 'Keamanan & Kenyamanan', 'Lainnya'];
 
+/* ---------------------- Riwayat pendaftaran SPMB lokal ----------------------
+ * "Invoice" pendaftaran disimpan di perangkat pengunjung (localStorage) agar
+ * nomor pendaftaran tidak hilang setelah kartu sukses menghilang. Maksimal 10
+ * entri, terbaru di depan. Status akhir (diterima/lulus) ditandai saat pelacakan.
+ * -------------------------------------------------------------------------- */
+type SpmbRegEntry = { reg_no: string; full_name: string; pathway: string; birth_date: string; saved_at: string; status?: string };
+const SPMB_REG_KEY = 'smpn1_spmb_registrations';
+const SPMB_REG_DONE: Record<string, string> = { accepted: 'Diterima', diterima: 'Diterima', lulus: 'Lulus' };
+
+function readSpmbRegistrations(): SpmbRegEntry[] {
+  try {
+    const raw = localStorage.getItem(SPMB_REG_KEY);
+    const arr = raw ? JSON.parse(raw) : [];
+    return Array.isArray(arr) ? arr.filter((x: any) => x && typeof x.reg_no === 'string' && x.reg_no) : [];
+  } catch { return []; }
+}
+
+function writeSpmbRegistrations(list: SpmbRegEntry[]) {
+  try { localStorage.setItem(SPMB_REG_KEY, JSON.stringify(list.slice(0, 10))); } catch { /* penyimpanan peramban diblokir */ }
+}
+
 export function Complaints() {
   const toast = useToast();
   const [form, setForm] = useState({ category: COMPLAINT_CATEGORIES[0], title: '', description: '', reporter_name: '', reporter_contact: '', is_anonymous: false, consent: false });
@@ -331,6 +352,50 @@ function SpmbCountdown({ target }: { target: string }) {
   );
 }
 
+/** Kartu hitung mundur penutupan SPMB — dipasang tepat di atas formulir pendaftaran
+ *  pada halaman /spmb. Sumber batas waktu: settings.spmb_deadline (YYYY-MM-DD),
+ *  dihitung sampai 23:59:59 WITA (UTC+08:00). Saat lewat, tampil pita pengumuman. */
+function SpmbDeadlineCountdown({ deadline }: { deadline: string }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const end = new Date(`${deadline}T23:59:59+08:00`).getTime();
+  if (!Number.isFinite(end)) return null;
+  if (end - now <= 0) {
+    return (
+      <div className="mt-8 flex items-start gap-3 rounded-2xl border border-rose-200 bg-rose-50 px-4 py-3 text-sm leading-relaxed text-rose-700" role="alert">
+        <Icon name="clock" className="mt-0.5 h-4 w-4 shrink-0" />
+        <span><strong className="font-bold">Periode pendaftaran telah berakhir</strong> — batas akhir {fmtDate(`${deadline}T23:59:59+08:00`)}. Formulir di bawah tetap dapat diakses; status penerimaan ditentukan oleh panitia.</span>
+      </div>
+    );
+  }
+  const diff = end - now;
+  const cells = [
+    { v: Math.floor(diff / 86400000), l: 'Hari' },
+    { v: Math.floor((diff % 86400000) / 3600000), l: 'Jam' },
+    { v: Math.floor((diff % 3600000) / 60000), l: 'Menit' },
+    { v: Math.floor((diff % 60000) / 1000), l: 'Detik' },
+  ];
+  return (
+    <div className="mt-8 rounded-3xl bg-gradient-to-br from-navy to-royal p-6 text-white shadow-[var(--shadow-card)] sm:p-8" role="timer" aria-live="polite" aria-label={`Hitung mundur penutupan pendaftaran SPMB sampai ${deadline}`}>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-[11px] font-bold uppercase tracking-[0.18em] text-gold">Pendaftaran ditutup dalam</p>
+        <p className="text-[12px] font-semibold text-white/70">Batas: {fmtDate(`${deadline}T23:59:59+08:00`)}</p>
+      </div>
+      <div className="mt-4 grid grid-cols-4 gap-2.5 sm:gap-4">
+        {cells.map((c) => (
+          <div key={c.l} className="rounded-2xl bg-white px-1.5 py-4 text-center sm:py-5">
+            <span className="block text-2xl font-bold leading-none text-navy tabular-nums">{String(c.v).padStart(2, '0')}</span>
+            <span className="mt-1.5 block text-[10.5px] font-semibold uppercase tracking-wider text-slate-500">{c.l}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 export function Ppdb() {
   const toast = useToast();
   const { settings } = useSite();
@@ -339,6 +404,9 @@ export function Ppdb() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [sending, setSending] = useState(false);
   const [regNo, setRegNo] = useState<string | null>(null);
+  // Riwayat pendaftaran ("invoice") yang tersimpan di perangkat ini (localStorage),
+  // dibaca sekali saat komponen pertama dirender (aplikasi murni sisi klien).
+  const [savedRegs, setSavedRegs] = useState<SpmbRegEntry[]>(() => readSpmbRegistrations());
   const [trackForm, setTrackForm] = useState({ code: '', birth_date: '' });
   const [trackResult, setTrackResult] = useState<any>(null);
   const [trackError, setTrackError] = useState<string | null>(null);
@@ -368,6 +436,10 @@ export function Ppdb() {
   // Berkas wajib ditetapkan sekolah lewat Admin → Pengaturan → SPMB (ppdb_required_docs,
   // dipisah koma). Kosong = tidak ada berkas yang diwajibkan (menunggu kebijakan resmi).
   const requiredDocs = String(settings.ppdb_required_docs || '').split(',').map((s) => s.trim()).filter((s) => s && DOC_TYPES.includes(s));
+  // Batas akhir pendaftaran untuk kartu hitung mundur (settings.spmb_deadline, YYYY-MM-DD).
+  const deadline = (settings.spmb_deadline || '').trim();
+  // Kelengkapan berkas wajib menurut klien (server memvalidasi ulang saat dikirim).
+  const missingDocs = requiredDocs.filter((t) => !docs.some((d) => d.doc_type === t));
 
   const attachDoc = async (path: string, meta: { name: string; path: string }) => {
     if (docs.length >= 8) return toast.error('Maksimal 8 berkas pendukung.');
@@ -392,6 +464,30 @@ export function Ppdb() {
     }
   };
 
+  // Salin nomor pendaftaran ke papan klip (kartu sukses).
+  const copyRegNo = async () => {
+    if (!regNo) return;
+    try {
+      await navigator.clipboard.writeText(regNo);
+      toast.success('Nomor pendaftaran disalin ke papan klip.');
+    } catch {
+      toast.error('Gagal menyalin. Catat nomor secara manual, ya.');
+    }
+  };
+
+  // Isi form lacak dari riwayat pendaftaran yang tersimpan di perangkat ini.
+  const useLastReg = () => {
+    const last = savedRegs[0];
+    if (!last) return;
+    setTrackForm({ code: last.reg_no, birth_date: last.birth_date });
+    toast.info('Nomor & tanggal lahir terakhir terisi ke form lacak.');
+  };
+
+  const applyReg = (r: SpmbRegEntry) => {
+    setTrackForm({ code: r.reg_no, birth_date: r.birth_date });
+    toast.info('Riwayat dipilih — nomor & tanggal lahir terisi otomatis.');
+  };
+
   const submit = async (e: React.FormEvent) => {
     e.preventDefault();
     const errs: Record<string, string> = {};
@@ -404,8 +500,9 @@ export function Ppdb() {
     if (!/^[0-9+\-\s()]{8,20}$/.test(form.parent_phone)) errs.parent_phone = 'Nomor telepon wali tidak valid.';
     if (!form.address.trim()) errs.address = 'Alamat wajib diisi.';
     if (!form.consent) errs.consent = 'Persetujuan pemrosesan data diperlukan.';
-    // Gate berkas wajib: kirim tidak diizinkan bila jenis berkas wajib belum lengkap.
-    const missingDocs = requiredDocs.filter((t) => !docs.some((d) => d.doc_type === t));
+    // Gate berkas wajib: tombol kirim sudah nonaktif bila belum lengkap (lihat
+    // checklist di form). Penjagaan ini dipertahankan sebagai lapisan kedua —
+    // server juga memvalidasi ulang.
     if (missingDocs.length) errs.documents = `Berkas wajib belum diunggah: ${missingDocs.join(', ')}.`;
     setErrors(errs);
     if (Object.keys(errs).length) return;
@@ -417,6 +514,14 @@ export function Ppdb() {
         : form.source_info;
       const res = await post<any>('/api/public-forms', { form: 'ppdb', ...form, source_info: sourceInfo, documents: docs });
       setRegNo(res.registration_no);
+      // Simpan "invoice" pendaftaran ke perangkat ini (maks. 10, terbaru di depan)
+      // agar nomor pendaftaran tidak hilang setelah sesi halaman berakhir.
+      const regEntry: SpmbRegEntry = { reg_no: String(res.registration_no || ''), full_name: form.full_name.trim(), pathway: form.pathway, birth_date: form.birth_date, saved_at: new Date().toISOString() };
+      if (regEntry.reg_no) {
+        const nextRegs = [regEntry, ...savedRegs.filter((r) => r.reg_no !== regEntry.reg_no)].slice(0, 10);
+        writeSpmbRegistrations(nextRegs);
+        setSavedRegs(nextRegs);
+      }
       setLastBirth(form.birth_date);
       setTrackForm({ code: res.registration_no, birth_date: form.birth_date });
       track('form_submit', { meta: { form: 'ppdb' } });
@@ -440,6 +545,15 @@ export function Ppdb() {
     try {
       const res = await get<any>(`/api/public-forms?type=ppdb&code=${encodeURIComponent(trackForm.code.trim().toUpperCase())}&birth_date=${encodeURIComponent(trackForm.birth_date)}`);
       setTrackResult(res.data);
+      // Status final positif (diterima/lulus) → tandai entri riwayat di perangkat
+      // dengan badge hijau. Riwayat tidak dihapus otomatis.
+      const doneStatus = String(res.data?.status || '').toLowerCase();
+      if (SPMB_REG_DONE[doneStatus]) {
+        const matched = String(res.data?.registration_no || trackForm.code.trim()).toUpperCase();
+        const nextRegs = savedRegs.map((r) => (r.reg_no.toUpperCase() === matched ? { ...r, status: doneStatus } : r));
+        writeSpmbRegistrations(nextRegs);
+        setSavedRegs(nextRegs);
+      }
     } catch (err: any) {
       setTrackError(err?.message || 'Data pendaftaran tidak ditemukan.');
     } finally {
@@ -516,7 +630,7 @@ export function Ppdb() {
 
         {advantages.length > 0 && (
           <div className="mb-10">
-            <SectionHeading eyebrow="Keunggulan" title="Mengapa Memilih SMP Negeri 1 Amlapura?" description="Keunggulan sekolah bagi calon peserta didik dan orang tua. Konten bertanda Contoh menunggu konfirmasi sekolah." />
+            <SectionHeading eyebrow="Keunggulan" title="Mengapa Memilih SMP Negeri 1 Amlapura?" description="Keunggulan sekolah bagi calon peserta didik dan orang tua." />
             <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
               {advantages.slice(0, 4).map((a: any, i: number) => (
                 <Card key={i} className="p-5">
@@ -583,14 +697,24 @@ export function Ppdb() {
           ))}
         </div>
 
+        {/* Kartu hitung mundur penutupan SPMB (settings.spmb_deadline) — hanya di halaman /spmb,
+            tepat di atas formulir pendaftaran. Saat deadline lewat, berubah menjadi pita pengumuman. */}
+        {deadline && <SpmbDeadlineCountdown deadline={deadline} />}
+
         <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_380px]">
           <Card className="p-6 sm:p-8">
             <SectionHeading eyebrow="Formulir" title="Pendaftaran Calon Peserta Didik" description="Data minimum yang diperlukan untuk pendaftaran. Data pendaftar bersifat rahasia dan hanya diakses panitia." />
             {regNo && (
               <Notice tone="gold" className="mb-5">
-                <p className="font-semibold">Pendaftaran terkirim. Nomor pendaftaran Anda:</p>
-                <p className="mt-1 font-mono text-lg font-bold tracking-wider text-navy">{regNo}</p>
-                <p className="mt-1">Simpan nomor ini beserta tanggal lahir untuk melacak status seleksi.</p>
+                <p className="font-semibold">Pendaftaran berhasil dikirim. Nomor pendaftaran Anda:</p>
+                <div className="mt-2.5 flex flex-col gap-3 rounded-2xl border border-gold/40 bg-white p-4 sm:flex-row sm:items-center sm:justify-between">
+                  <div className="min-w-0">
+                    <p className="text-[10.5px] font-bold uppercase tracking-[0.14em] text-muted">Nomor pendaftaran</p>
+                    <p className="mt-1 break-all font-mono text-2xl font-bold tracking-wider text-navy">{regNo}</p>
+                  </div>
+                  <Button type="button" size="sm" variant="primary" onClick={copyRegNo} className="shrink-0"><Icon name="copy" className="h-4 w-4" /> Salin</Button>
+                </div>
+                <p className="mt-2 text-[12.5px] leading-relaxed">Nomor ini tersimpan otomatis di perangkat ini. Untuk melacak status, buka bagian Lacak — nomor &amp; tanggal lahir terisi otomatis.</p>
                 <div className="mt-3 flex flex-wrap gap-2">
                   <Button type="button" size="sm" variant="primary" onClick={() => window.print()}><Icon name="file-text" className="h-4 w-4" /> Cetak Bukti Pendaftaran</Button>
                 </div>
@@ -609,10 +733,10 @@ export function Ppdb() {
               <fieldset disabled={!open || sending} className={cn('space-y-4', !open && 'opacity-60')}>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <Field label="Nama lengkap calon peserta didik" required error={errors.full_name}>
-                    <Input value={form.full_name} onChange={(e) => setForm((f) => ({ ...f, full_name: e.target.value }))} placeholder="Sesuai akta kelahiran" />
+                    <Input value={form.full_name} onChange={(e) => setForm((f) => ({ ...f, full_name: e.target.value }))} placeholder="Contoh: Putu Ayu Wulandari" />
                   </Field>
                   <Field label="NISN (10 digit)" required error={errors.nisn}>
-                    <Input value={form.nisn} onChange={(e) => setForm((f) => ({ ...f, nisn: e.target.value.replace(/\D/g, '').slice(0, 10) }))} placeholder="0000000000" inputMode="numeric" />
+                    <Input value={form.nisn} onChange={(e) => setForm((f) => ({ ...f, nisn: e.target.value.replace(/\D/g, '').slice(0, 10) }))} placeholder="00xxxxxxxx" inputMode="numeric" />
                   </Field>
                   <Field label="Jenis kelamin" required>
                     <Select value={form.gender} onChange={(e) => setForm((f) => ({ ...f, gender: e.target.value }))}>
@@ -632,7 +756,7 @@ export function Ppdb() {
                     <Input type="date" value={form.birth_date} onChange={(e) => setForm((f) => ({ ...f, birth_date: e.target.value }))} />
                   </Field>
                   <Field label="Sekolah asal (SD/MI)" required error={errors.school_origin}>
-                    <Input value={form.school_origin} onChange={(e) => setForm((f) => ({ ...f, school_origin: e.target.value }))} placeholder="Nama sekolah asal" />
+                    <Input value={form.school_origin} onChange={(e) => setForm((f) => ({ ...f, school_origin: e.target.value }))} placeholder="Contoh: SD Negeri 1 Amlapura" />
                   </Field>
                   <Field label="Nama orang tua/wali" required error={errors.parent_name}>
                     <Input value={form.parent_name} onChange={(e) => setForm((f) => ({ ...f, parent_name: e.target.value }))} placeholder="Nama lengkap" />
@@ -680,13 +804,31 @@ export function Ppdb() {
                       ))}
                     </ul>
                   )}
+                  {/* Checklist berkas wajib (sisi klien): hijau = sudah diunggah, merah = belum.
+                      Tombol kirim baru aktif setelah semua jenis wajib lengkap. */}
+                  {requiredDocs.length > 0 && (
+                    <ul className="mt-3 space-y-1.5" aria-label="Checklist kelengkapan berkas wajib">
+                      {requiredDocs.map((t) => {
+                        const done = docs.some((d) => d.doc_type === t);
+                        return (
+                          <li key={t} className={cn('flex items-center gap-2 rounded-xl px-3 py-2 text-[12.5px] font-medium', done ? 'bg-emerald-50 text-emerald-700' : 'bg-red-50 text-red-700')}>
+                            <Icon name={done ? 'check' : 'x'} className={cn('h-4 w-4 shrink-0', done ? 'text-emerald-600' : 'text-red-600')} />
+                            <span><span className="font-bold">{t}</span> — {done ? 'sudah diunggah' : 'belum diunggah'}</span>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  )}
                   {errors.documents && <p className="mt-2 text-xs font-medium text-danger">{errors.documents}</p>}
                 </div>
                 <div>
                   <Checkbox checked={form.consent} onChange={(v) => setForm((f) => ({ ...f, consent: v }))} label="Saya menyatakan data yang diisi benar dan menyetujui pemrosesan data untuk keperluan seleksi sesuai Kebijakan Privasi sekolah." />
                   {errors.consent && <p className="mt-1 text-xs font-medium text-danger">{errors.consent}</p>}
                 </div>
-                <Button type="submit" size="lg" loading={sending} disabled={!open}><Icon name="send" className="h-4 w-4" /> Kirim Pendaftaran</Button>
+                <div>
+                  <Button type="submit" size="lg" loading={sending} disabled={!open || missingDocs.length > 0}><Icon name="send" className="h-4 w-4" /> Kirim Pendaftaran</Button>
+                  {open && missingDocs.length > 0 && <p className="mt-2 text-xs font-medium text-muted">Tombol kirim aktif setelah semua berkas wajib diunggah — lihat daftar centang di atas.</p>}
+                </div>
               </fieldset>
             </form>
           </Card>
@@ -704,6 +846,35 @@ export function Ppdb() {
                 </Field>
                 <Button type="submit" variant="outline" loading={tracking} className="w-full">Lacak Pendaftaran</Button>
               </form>
+              {/* Riwayat pendaftaran tersimpan di perangkat (maks. 10, ditampilkan 5 teratas).
+                  Satu klik mengisi nomor + tanggal lahir pada form lacak. */}
+              {savedRegs.length > 0 && (
+                <div className="mt-4 rounded-2xl border border-line bg-mist/60 p-4">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <p className="text-[13px] font-bold text-navy">Riwayat pendaftaran</p>
+                    <Badge tone="navy">{savedRegs.length} pendaftaran tersimpan di perangkat ini</Badge>
+                  </div>
+                  <Button type="button" size="sm" variant="outline" className="mt-3 w-full" onClick={useLastReg}>
+                    <Icon name="clock" className="h-4 w-4" /> Gunakan nomor terakhir
+                  </Button>
+                  <ul className="mt-3 space-y-1.5" aria-label="Riwayat pendaftaran tersimpan di perangkat ini">
+                    {savedRegs.slice(0, 5).map((r) => (
+                      <li key={r.reg_no}>
+                        <button type="button" onClick={() => applyReg(r)} title="Isi form lacak dengan pendaftaran ini" className="flex w-full items-center justify-between gap-2 rounded-xl bg-white px-3 py-2.5 text-left transition-colors hover:bg-softblue/60">
+                          <span className="min-w-0">
+                            <span className="block truncate font-mono text-[12.5px] font-bold text-navy">{r.reg_no}</span>
+                            <span className="block truncate text-[11.5px] text-muted">{r.full_name || '—'} · {r.pathway || '—'}</span>
+                          </span>
+                          {r.status && SPMB_REG_DONE[r.status]
+                            ? <Badge tone="green" className="shrink-0">{SPMB_REG_DONE[r.status]}</Badge>
+                            : <span className="shrink-0 text-[10.5px] font-medium text-muted">{fmtDate(r.saved_at)}</span>}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                  <p className="mt-2 text-[11px] leading-relaxed text-muted">Pilih salah satu untuk mengisi nomor &amp; tanggal lahir pada form lacak secara otomatis.</p>
+                </div>
+              )}
               {trackError && <p className="mt-3 rounded-xl bg-red-50 px-3 py-2 text-[13px] text-red-700">{trackError}</p>}
               {trackResult && (
                 <div className="mt-4 space-y-2 rounded-2xl border border-line bg-mist/60 p-4 text-sm">

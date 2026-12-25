@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import Icon from '../../components/Icon';
 import { Badge, Button, Card, EmptyState, ErrorState, Field, Input, Modal, Pagination, Select, Skeleton, Textarea, cn, useToast } from '../../components/ui';
 import { useFetch, useDebounced } from '../../lib/hooks';
@@ -116,7 +116,15 @@ export default function ComplaintsAdmin() {
         <>
           <div className="space-y-3">
             {rows.map((r) => (
-              <Card key={r.id} className="flex flex-col gap-3 p-5 sm:flex-row sm:items-center">
+              <Card
+                key={r.id}
+                className="flex cursor-pointer flex-col gap-3 p-5 transition-colors hover:border-academic/30 sm:flex-row sm:items-center"
+                role="button"
+                tabIndex={0}
+                aria-label={`Buka detail pengaduan ${r.ticket_code}`}
+                onClick={() => open(r)}
+                onKeyDown={(e: ReactKeyboardEvent<HTMLDivElement>) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(r); } }}
+              >
                 <div className="min-w-0 flex-1">
                   <div className="flex flex-wrap items-center gap-2">
                     <code className="rounded-lg bg-navy px-2 py-1 text-[11px] font-bold tracking-wide text-white">{r.ticket_code}</code>
@@ -128,7 +136,7 @@ export default function ComplaintsAdmin() {
                   <p className="mt-2 text-[15px] font-bold leading-snug text-navy">{r.title}</p>
                   <p className="mt-0.5 line-clamp-1 text-[13px] text-slate-600">{r.description}</p>
                 </div>
-                <Button size="sm" variant="soft" onClick={() => open(r)} className="shrink-0"><Icon name="message-square" className="h-4 w-4" /> Buka</Button>
+                <Button size="sm" variant="soft" onClick={(e) => { e.stopPropagation(); open(r); }} className="shrink-0"><Icon name="message-square" className="h-4 w-4" /> Buka</Button>
               </Card>
             ))}
           </div>
@@ -144,6 +152,13 @@ export default function ComplaintsAdmin() {
           <div className="space-y-3"><Skeleton className="h-6 w-1/2" /><Skeleton className="h-24 w-full" /><Skeleton className="h-24 w-full" /></div>
         ) : (
           <div className="space-y-5">
+            <div className="flex flex-wrap items-center gap-2">
+              <code className="rounded-lg bg-navy px-2 py-1 text-[11px] font-bold tracking-wide text-white">{c.ticket_code}</code>
+              <Badge tone={statusTone(c.status)} dot>{statusLabel(c.status)}</Badge>
+              <Badge tone="blue">{c.category}</Badge>
+              {c.is_anonymous && <Badge tone="slate">Anonim</Badge>}
+            </div>
+
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-2xl bg-mist/60 px-4 py-3"><p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Pelapor</p><p className="mt-0.5 text-sm font-semibold text-navy">{c.is_anonymous ? 'Anonim' : c.reporter_name || '—'}</p><p className="text-xs text-muted">{c.is_anonymous ? 'Identitas tidak diminta' : c.reporter_contact || ''}</p></div>
               <div className="rounded-2xl bg-mist/60 px-4 py-3"><p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Kategori &amp; waktu</p><p className="mt-0.5 text-sm font-semibold text-navy">{c.category}</p><p className="text-xs text-muted">{fmtDate(c.created_at, true)}</p></div>

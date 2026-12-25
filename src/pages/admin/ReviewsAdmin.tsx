@@ -138,7 +138,6 @@ export default function ReviewsAdmin() {
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       <div className="flex items-center gap-2 rounded-xl border border-line bg-white px-3 py-1.5">
-                        <VerifiedBadge size={15} />
                         <span className="text-[11.5px] font-semibold text-navy">Centang biru</span>
                         <Toggle checked={!!r.is_verified} onChange={() => toggleVerified(r)} label={`Centang biru untuk ${r.name}`} disabled={busy === `verify-${r.id}`} />
                       </div>

@@ -4,7 +4,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import Seo from '../../components/Seo';
 import Icon from '../../components/Icon';
 import CountUp from '../../components/CountUp';
-import { Avatar, Badge, Breadcrumbs, Button, Card, Checkbox, EmptyState, ErrorState, Input, LinkButton, Notice, PageHero, Pagination, SectionHeading, Select, Skeleton, cn, useToast } from '../../components/ui';
+import { Avatar, Badge, Breadcrumbs, Button, Card, Checkbox, EmptyState, ErrorState, Field, Input, LinkButton, Modal, Notice, PageHero, Pagination, SectionHeading, Select, Skeleton, Textarea, cn, useToast } from '../../components/ui';
 import { useFetch, useDebounced } from '../../lib/hooks';
 import { useAuth } from '../../contexts/AuthContext';
 import { post } from '../../lib/api';
@@ -209,6 +209,7 @@ export function BookDetail() {
   const { data, loading, error } = useFetch<any>(id ? `/api/content?resource=books&id=${encodeURIComponent(id)}` : null, [id]);
   const [busy, setBusy] = useState(false);
   const [reserved, setReserved] = useState(false);
+  const [borrowOpen, setBorrowOpen] = useState(false);
 
   if (loading) {
     return <div className="container-school grid gap-8 py-16 lg:grid-cols-[320px_1fr]"><Skeleton className="h-96 rounded-3xl" /><div className="space-y-3"><Skeleton className="h-8 w-2/3" /><Skeleton className="h-4 w-1/3" /><Skeleton className="h-40 rounded-3xl" /></div></div>;
@@ -259,7 +260,11 @@ export function BookDetail() {
               <p className="mt-2 text-3xl font-bold text-navy">{b.available_copies ?? 0}<span className="text-base font-semibold text-muted"> / {b.total_copies ?? 0}</span></p>
               <p className="text-xs text-muted">eksemplar tersedia</p>
               {!user ? (
-                <LinkButton to="/login" className="mt-4 w-full" size="sm"><Icon name="lock" className="h-4 w-4" /> Masuk untuk reservasi</LinkButton>
+                /* PINJAM TANPA AKUN: wajib isi data diri dulu (permintaan
+                   perpustakaan — bu Ibu pustakawan). Data masuk ke panel admin. */
+                <Button className="mt-4 w-full" size="sm" onClick={() => setBorrowOpen(true)}>
+                  <Icon name="book-user" className="h-4 w-4" /> Ajukan Peminjaman
+                </Button>
               ) : !can('portal.use') ? (
                 <p className="mt-4 rounded-xl bg-mist px-3 py-2 text-xs text-muted">Akun Anda belum memiliki akses portal. Hubungi admin sekolah.</p>
               ) : (
@@ -267,7 +272,7 @@ export function BookDetail() {
                   <Icon name="book-user" className="h-4 w-4" /> {reserved ? 'Reservasi terkirim' : 'Ajukan Reservasi'}
                 </Button>
               )}
-              <p className="mt-3 text-[11.5px] leading-relaxed text-muted">Reservasi dicatat untuk akun Anda. Pustakawan akan menandai buku siap diambil dan mengirim notifikasi di portal.</p>
+              {!user && <p className="mt-3 text-[11.5px] leading-relaxed text-muted">Tanpa akun pun bisa: isi nama, kelas/status, dan kontak — pustakawan akan menghubungi saat buku siap diambil.</p>}
             </Card>
             {digital.length > 0 && (
               <Card className="mt-5 p-5">
@@ -325,6 +330,84 @@ export function BookDetail() {
           </div>
         </div>
       </section>
+
+      {/* Formulir peminjaman tanpa akun — data diri wajib sebelum pengajuan */}
+      <BorrowModal open={borrowOpen} onClose={() => setBorrowOpen(false)} book={b} onDone={() => setReserved(true)} />
     </>
+  );
+}
+
+/** Pengajuan peminjaman untuk pengunjung TANPA akun: isi data diri dulu. */
+function BorrowModal({ open, onClose, book, onDone }: { open: boolean; onClose: () => void; book: any; onDone: () => void }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const [name, setName] = useState('');
+  const [kind, setKind] = useState('siswa');
+  const [className, setClassName] = useState('');
+  const [contact, setContact] = useState('');
+  const [notes, setNotes] = useState('');
+  const [done, setDone] = useState(false);
+
+  const submit = async () => {
+    if (!name.trim() || name.trim().length < 2) return toast.error('Nama peminjam wajib diisi (minimal 2 karakter).');
+    if (kind === 'siswa' && !className.trim()) return toast.error('Kelas wajib diisi untuk pelajar.');
+    if (!contact.trim() || contact.trim().length < 6) return toast.error('Nomor WhatsApp atau email wajib diisi agar pustakawan dapat menghubungi Anda.');
+    setBusy(true);
+    try {
+      await post('/api/public-forms', { form: 'library-request', book_id: book.id, borrower_name: name.trim(), borrower_kind: kind, borrower_class: className.trim(), borrower_contact: contact.trim(), notes: notes.trim() }, { auth: false });
+      setDone(true);
+      onDone();
+      toast.success('Pengajuan peminjaman terkirim. Pustakawan akan menghubungi Anda.');
+    } catch (e: any) {
+      toast.error(e?.message || 'Gagal mengirim pengajuan.');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const close = () => {
+    onClose();
+    if (done) { setName(''); setClassName(''); setContact(''); setNotes(''); setDone(false); }
+  };
+
+  return (
+    <Modal open={open} onClose={close} title="Ajukan Peminjaman Buku" description={done ? undefined : `Isi data diri terlebih dahulu untuk buku “${book?.title || ''}”.`}>
+      {done ? (
+        <div className="py-2 text-center">
+          <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-emerald-100 text-emerald-700"><Icon name="check" className="h-7 w-7" /></span>
+          <p className="mt-4 text-[15px] font-bold text-navy">Pengajuan terkirim!</p>
+          <p className="mx-auto mt-1 max-w-sm text-[13px] leading-relaxed text-muted">Pustakawan menerima notifikasi pengajuan Anda. Buku akan disiapkan dan Anda dihubungi lewat kontak yang diisi. Status pengajuan dapat ditanyakan langsung ke perpustakaan.</p>
+          <Button variant="outline" size="sm" className="mt-5" onClick={close}>Tutup</Button>
+        </div>
+      ) : (
+        <div className="space-y-4">
+          <Field label="Nama lengkap" required>
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Contoh: Putu Ayu Wulandari" />
+          </Field>
+          <Field label="Status peminjam" required>
+            <Select value={kind} onChange={(e) => setKind(e.target.value)}>
+              <option value="siswa">Siswa</option>
+              <option value="guru">Guru / Tenaga Pendidikan</option>
+              <option value="umum">Umum (bukan warga sekolah)</option>
+            </Select>
+          </Field>
+          {kind === 'siswa' && (
+            <Field label="Kelas" required hint="Contoh: VII-A, VIII-C, IX-B">
+              <Input value={className} onChange={(e) => setClassName(e.target.value)} placeholder="Contoh: VII-A" />
+            </Field>
+          )}
+          <Field label="Nomor WhatsApp / Email" required hint="Dipakai pustakawan untuk menghubungi Anda saat buku siap.">
+            <Input value={contact} onChange={(e) => setContact(e.target.value)} placeholder="Contoh: 0812xxxxxxx" />
+          </Field>
+          <Field label="Catatan (opsional)">
+            <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} rows={2} placeholder="Contoh: butuh untuk tugas PPKn, ambil hari Kamis" />
+          </Field>
+          <div className="flex justify-end gap-2 pt-1">
+            <Button variant="outline" size="sm" onClick={close}>Batal</Button>
+            <Button size="sm" onClick={submit} loading={busy}><Icon name="send" className="h-4 w-4" /> Kirim Pengajuan</Button>
+          </div>
+        </div>
+      )}
+    </Modal>
   );
 }
