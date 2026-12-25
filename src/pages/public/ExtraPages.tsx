@@ -172,6 +172,7 @@ export function Alumni() {
 const ITEM_STATUS: Record<string, { label: string; tone: 'blue' | 'gold' | 'navy' }> = {
   lost: { label: 'Hilang', tone: 'gold' },
   found: { label: 'Ditemukan', tone: 'blue' },
+  claimed: { label: 'Sudah diklaim', tone: 'blue' },
   returned: { label: 'Sudah dikembalikan', tone: 'navy' },
 };
 

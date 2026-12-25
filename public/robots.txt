@@ -47,4 +47,4 @@ Allow: /
 User-agent: Google-Extended
 Allow: /
 
-Sitemap: https://smpn1amlapura.my.id/api/sitemap
+Sitemap: https://smpn1amlapura.my.id/sitemap.xml

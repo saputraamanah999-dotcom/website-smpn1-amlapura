@@ -82,7 +82,6 @@ export default function ReviewsHome({ title = 'Ulasan Warga Sekolah' }: { title?
               <article key={r.id} className="flex flex-col rounded-[1.5rem] border border-line bg-white p-4 shadow-[var(--shadow-card)] transition-transform hover:-translate-y-0.5">
                 <div className="flex items-start justify-between gap-2">
                   <RatingFaceIcon rating={r.rating} size={38} />
-                  {r.is_verified && <VerifiedBadge size={16} />}
                 </div>
                 <div className="mt-2 flex items-center gap-1.5">
                   <p className="line-clamp-1 text-[13.5px] font-bold text-navy">{r.name}</p>

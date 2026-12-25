@@ -92,7 +92,7 @@ export function Profile() {
       </section>
 
       <section className="container-school pb-16">
-        <SectionHeading eyebrow="Sarana" title="Sarana & Prasarana" description="Foto di bawah ini adalah placeholder berlisensi stok (Pexels), bukan dokumentasi resmi sekolah." />
+        <SectionHeading eyebrow="Sarana" title="Sarana & Prasarana" description="Dokumentasi fasilitas gedung, ruang belajar, dan penunjang pembelajaran." />
         {facilities.loading ? (
           <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 6 }).map((_, i) => <Skeleton key={i} className="h-64 rounded-3xl" />)}</div>
         ) : (

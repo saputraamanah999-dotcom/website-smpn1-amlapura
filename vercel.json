@@ -11,6 +11,7 @@
     { "source": "/api/osis", "destination": "/api/core?op=osis" },
     { "source": "/api/analytics", "destination": "/api/core?op=analytics" },
     { "source": "/api/users", "destination": "/api/admin?resource=__users" },
+    { "source": "/sitemap.xml", "destination": "/api/core?op=sitemap" },
     {
       "source": "/((?!api/|assets/|images/|favicon\\.svg|logo-placeholder\\.svg|robots\\.txt|sitemap\\.xml).*)",
       "destination": "/index.html"

@@ -380,7 +380,7 @@ export const RESOURCE_CONFIGS: Record<string, ResourceConfig> = {
     fields: [
       { name: 'title', label: 'Judul informasi', type: 'text', required: true, span: 2 },
       { name: 'category', label: 'Kategori PPID', type: 'select', options: [{ value: 'berkala', label: 'Informasi Berkala' }, { value: 'serta-merta', label: 'Informasi Serta-Merta' }, { value: 'setiap-saat', label: 'Informasi Setiap Saat' }] },
-      { name: 'year', label: 'Tahun', type: 'text' },
+      { name: 'year', label: 'Tahun', type: 'number', hint: 'Empat angka, contoh: 2024. Huruf tidak diterima.' },
       { name: 'description', label: 'Deskripsi', type: 'textarea', rows: 3, span: 2 },
       { name: 'file_url', label: 'Berkas', type: 'file', folder: 'dokumen' },
       { name: 'is_published', label: 'Terbitkan', type: 'toggle' },
@@ -393,7 +393,7 @@ export const RESOURCE_CONFIGS: Record<string, ResourceConfig> = {
       { name: 'title', label: 'Judul buku', type: 'text', required: true, span: 2 },
       { name: 'author', label: 'Penulis', type: 'text' },
       { name: 'publisher', label: 'Penerbit', type: 'text' },
-      { name: 'year', label: 'Tahun', type: 'text' },
+      { name: 'year', label: 'Tahun', type: 'number', hint: 'Empat angka, contoh: 2024. Huruf tidak diterima.' },
       { name: 'isbn', label: 'ISBN', type: 'text' },
       { name: 'category_id', label: 'Kategori', type: 'relation', optionsFrom: 'book_categories', optionLabel: 'name' },
       { name: 'language', label: 'Bahasa', type: 'text' },
@@ -491,10 +491,17 @@ export const RESOURCE_CONFIGS: Record<string, ResourceConfig> = {
       { name: 'teacher_id', label: 'Akun guru pengampu', type: 'relation', optionsFrom: 'profiles_lookup' },
       { name: 'teacher_name', label: 'Nama guru', type: 'text' },
       { name: 'day', label: 'Hari', type: 'select', options: ['Senin', 'Selasa', 'Rabu', 'Kamis', 'Jumat', 'Sabtu'].map((v) => ({ value: v, label: v })), required: true },
-      { name: 'start_time', label: 'Jam mulai (HH:MM)', type: 'text', required: true, placeholder: '07:30' },
-      { name: 'end_time', label: 'Jam selesai (HH:MM)', type: 'text', required: true, placeholder: '09:00' },
+      { name: 'start_time', label: 'Jam mulai', type: 'time', required: true, hint: 'Gunakan pemilih jam (format 24 jam, contoh 07:30). Format HH:MM divalidasi di server.' },
+      { name: 'end_time', label: 'Jam selesai', type: 'time', required: true, hint: 'Harus lebih lambat dari jam mulai.' },
       { name: 'room', label: 'Ruang', type: 'text' },
     ],
+    validate: (p) => {
+      const re = /^\d{2}:\d{2}$/;
+      if (p.start_time && !re.test(String(p.start_time))) return 'Jam mulai harus format HH:MM (contoh 07:30).';
+      if (p.end_time && !re.test(String(p.end_time))) return 'Jam selesai harus format HH:MM (contoh 09:00).';
+      if (p.start_time && p.end_time && String(p.end_time) <= String(p.start_time)) return 'Jam selesai harus lebih lambat daripada jam mulai.';
+      return null;
+    },
   },
   students: {
     importable: true, resource: 'students', title: 'Data Siswa', icon: 'user', perm: 'academics.manage',

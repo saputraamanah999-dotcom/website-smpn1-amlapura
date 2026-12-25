@@ -268,6 +268,8 @@ button:active:not(:disabled) { transform: scale(.96); }
 /* ---------------------------------------------------------------------------
    Layar pemuatan awal (BootScreen). Tampil minimal 1,1 detik lalu memudar
    halus — menggantikan spinner index.html yang langsung hilang saat React mount.
+   Latar PUTIH BERSIH sesuai Master Prompt bagian 06 (REF-09): jangan latar navy
+   untuk splash yang diminta putih.
 --------------------------------------------------------------------------- */
 .boot-screen {
   position: fixed;
@@ -280,10 +282,10 @@ button:active:not(:disabled) { transform: scale(.96); }
   gap: 0.35rem;
   overflow: hidden;
   background:
-    radial-gradient(900px 520px at 82% -10%, rgba(232, 185, 35, 0.18), transparent 60%),
-    radial-gradient(760px 460px at 12% 110%, rgba(59, 167, 224, 0.18), transparent 62%),
-    linear-gradient(145deg, #0A2038 0%, #12355B 52%, #173E66 100%);
-  color: #fff;
+    radial-gradient(820px 460px at 84% -8%, rgba(232, 185, 35, 0.07), transparent 58%),
+    radial-gradient(700px 420px at 10% 112%, rgba(59, 167, 224, 0.07), transparent 60%),
+    #ffffff;
+  color: var(--color-navy, #12355B);
   transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.65s;
 }
 .boot-screen--fade { opacity: 0; visibility: hidden; pointer-events: none; }
@@ -292,7 +294,7 @@ button:active:not(:disabled) { transform: scale(.96); }
   width: 420px;
   height: 420px;
   border-radius: 50%;
-  background: radial-gradient(circle, rgba(232, 185, 35, 0.22), transparent 65%);
+  background: radial-gradient(circle, rgba(232, 185, 35, 0.12), transparent 65%);
   filter: blur(24px);
   animation: bootPulse 2.6s ease-in-out infinite;
 }
@@ -301,7 +303,7 @@ button:active:not(:disabled) { transform: scale(.96); }
   position: absolute;
   inset: 0;
   border-radius: 50%;
-  border: 3px solid rgba(255, 255, 255, 0.14);
+  border: 3px solid rgba(18, 53, 91, 0.12);
   border-top-color: var(--color-gold);
   border-right-color: var(--color-sky);
   animation: putar 1s linear infinite;
@@ -313,7 +315,7 @@ button:active:not(:disabled) { transform: scale(.96); }
   border-radius: 18px;
   object-fit: contain;
   background: #fff;
-  box-shadow: 0 16px 34px -18px rgba(0, 0, 0, 0.55);
+  box-shadow: 0 10px 26px -16px rgba(18, 53, 91, 0.35), 0 0 0 1px rgba(18, 53, 91, 0.06);
   animation: bootFloat 2.8s ease-in-out infinite;
 }
 .boot-name {
@@ -332,12 +334,12 @@ button:active:not(:disabled) { transform: scale(.96); }
   font-weight: 700;
   letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: var(--color-gold);
+  color: #8B6914;
 }
-.boot-bar { width: 200px; height: 4px; margin-top: 0.9rem; border-radius: 999px; background: rgba(255, 255, 255, 0.13); overflow: hidden; }
+.boot-bar { width: 200px; height: 4px; margin-top: 0.9rem; border-radius: 999px; background: rgba(18, 53, 91, 0.1); overflow: hidden; }
 .boot-bar span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--color-sky), var(--color-gold)); transition: width 0.18s linear; }
-.boot-pct { margin-top: 0.75rem; font-size: 1.05rem; font-weight: 800; letter-spacing: 0.06em; color: #fff; text-shadow: 0 1px 12px rgba(59, 167, 224, 0.45); font-variant-numeric: tabular-nums; }
-.boot-hint { margin-top: 0.4rem; font-size: 0.72rem; color: rgba(255, 255, 255, 0.55); }
+.boot-pct { margin-top: 0.75rem; font-size: 1.05rem; font-weight: 800; letter-spacing: 0.06em; color: var(--color-navy, #12355B); font-variant-numeric: tabular-nums; }
+.boot-hint { margin-top: 0.4rem; font-size: 0.72rem; color: rgba(18, 53, 91, 0.6); }
 @keyframes bootBar { 0% { transform: translateX(-130%); } 100% { transform: translateX(330%); } }
 @keyframes putar { to { transform: rotate(360deg); } }
 @keyframes bootFloat { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-4px); } }

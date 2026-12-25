@@ -40,7 +40,7 @@ create table if not exists found_items (
   description text,
   location text,
   photo_url text,
-  status text not null default 'lost' check (status in ('lost','found','returned')),
+  status text not null default 'lost' check (status in ('lost','found','claimed','returned')),
   occurred_on date,
   contact_hint text,
   is_published boolean not null default false,
