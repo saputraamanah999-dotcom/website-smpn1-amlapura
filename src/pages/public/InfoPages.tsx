@@ -3,6 +3,7 @@ import { useMemo, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import Seo from '../../components/Seo';
 import Icon from '../../components/Icon';
+import BrandIcon from '../../components/BrandIcon';
 import RichText from '../../components/RichText';
 import { Accordion, Badge, Button, Card, EmptyState, ErrorState, Field, Input, LinkButton, Notice, PageHero, Pagination, SectionHeading, Select, Skeleton, Textarea, useToast } from '../../components/ui';
 import { useFetch, useDebounced } from '../../lib/hooks';
@@ -325,7 +326,12 @@ export function Links() {
               <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
                 {list.map((l) => (
                   <a key={l.id} href={l.url} target="_blank" rel="noopener noreferrer" className="group flex items-start gap-4 rounded-3xl border border-line bg-white p-5 shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-academic/30">
-                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-softblue text-academic transition-colors group-hover:bg-navy group-hover:text-gold"><Icon name={l.icon || 'link'} className="h-5 w-5" /></span>
+                    {/* Logo merek asli berwarna bila tautan mengarah ke platform
+                        sosial (YouTube, TikTok, Instagram, dsb.); ikon biasa untuk
+                        tautan pemerintah/umum. */}
+                    <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-softblue transition-colors group-hover:bg-white">
+                      <BrandIcon name={l.icon} url={l.url} className="h-5 w-5 text-academic" colored />
+                    </span>
                     <span className="min-w-0">
                       <span className="block text-[15px] font-bold leading-snug text-navy group-hover:text-academic">{l.label}</span>
                       <span className="mt-1 block truncate text-xs text-muted">{l.url}</span>

@@ -26,9 +26,12 @@ export default function SocialLinks({ className = '', variant = 'text' }: { clas
             rel="noopener noreferrer"
             aria-label={`${NAMES[k]} SMP Negeri 1 Amlapura`}
             title={NAMES[k]}
-            className="group flex h-10 w-10 items-center justify-center rounded-full border border-line bg-white text-navy transition-all hover:-translate-y-0.5 hover:border-transparent hover:bg-navy"
+            className="group flex h-10 w-10 items-center justify-center rounded-full border border-line bg-white transition-all hover:-translate-y-0.5 hover:shadow-[var(--shadow-card)]"
           >
-            <BrandIcon name={ICONS[k]} className="h-[19px] w-[19px] text-navy transition-colors group-hover:text-gold" />
+            {/* Logo merek asli dengan WARNA RESMI platform (YouTube merah,
+                Facebook biru, Instagram pink, TikTok hitam, dst.) — bukan lagi
+                lingkaran abu-abu generik. */}
+            <BrandIcon name={ICONS[k]} className="h-[19px] w-[19px]" colored />
           </a>
         ))}
       </div>
@@ -45,7 +48,7 @@ export default function SocialLinks({ className = '', variant = 'text' }: { clas
           rel="noopener noreferrer"
           className="inline-flex items-center gap-1.5 rounded-lg border border-line px-2.5 py-1.5 text-xs font-semibold text-navy transition hover:-translate-y-0.5 hover:border-academic/30"
         >
-          <BrandIcon name={ICONS[k]} className="h-3.5 w-3.5 text-academic" />
+          <BrandIcon name={ICONS[k]} className="h-3.5 w-3.5" colored />
           {NAMES[k]}
         </a>
       ))}
