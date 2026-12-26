@@ -1,7 +1,8 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Icon from '../../components/Icon';
 import { Badge, Button, Card, EmptyState, ErrorState, Field, Input, Pagination, Select, Skeleton, Tabs, useToast } from '../../components/ui';
 import { useFetch } from '../../lib/hooks';
+import { useLiveTables } from '../../lib/realtime';
 import { useAuth } from '../../contexts/AuthContext';
 import { get, post } from '../../lib/api';
 import { fmtDate, fmtDateShort, statusLabel, statusTone } from '../../lib/format';
@@ -20,6 +21,15 @@ export default function LibraryCirculation() {
   const [form, setForm] = useState({ book_id: '', borrower_id: '', due_at: '', notes: '' });
   const [busy, setBusy] = useState(false);
   const [busyId, setBusyId] = useState<number | null>(null);
+
+  // REALTIME: pengajuan peminjaman baru dari publik muncul SEKETIKA di daftar
+  // menunggu tanpa menekan muat ulang (websocket + polling cadangan).
+  useLiveTables(['reservations', 'loans'], () => setTick((t) => t + 1), 6000);
+  useEffect(() => {
+    const onVis = () => { if (document.visibilityState === 'visible') setTick((t) => t + 1); };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, []);
 
   if (!allowed) {
     return (
