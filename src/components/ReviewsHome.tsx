@@ -6,6 +6,7 @@ import { RatingFaceIcon } from './RatingFaces';
 import VerifiedBadge from './VerifiedBadge';
 import ReviewsStats, { type ReviewStats } from './ReviewsStats';
 import { useFetch } from '../lib/hooks';
+import { useLiveTables } from '../lib/realtime';
 import { fmtDate } from '../lib/format';
 
 type ReviewsPayload = { stats: ReviewStats; recent: any[] };
@@ -15,13 +16,13 @@ export default function ReviewsHome({ title = 'Ulasan Warga Sekolah' }: { title?
   const stats = data?.stats;
   const recent = useMemo(() => (data?.recent || []).slice(0, 3), [data]);
 
-  // "Real-time" praktis: angka diperbarui otomatis tiap 15 detik dan saat tab
-  // dibuka kembali, tanpa memaksa pengunjung memuat ulang halaman.
+  // REALTIME: angka dan kartu ulasan diperbarui seketika lewat Supabase
+  // Realtime + polling sidik-jari cadangan (sebelumnya 15 detik).
+  useLiveTables(['reviews'], reload, 6000);
   useEffect(() => {
-    const t = setInterval(() => { if (document.visibilityState === 'visible') reload(); }, 15000);
     const onVis = () => { if (document.visibilityState === 'visible') reload(); };
     document.addEventListener('visibilitychange', onVis);
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVis); };
+    return () => document.removeEventListener('visibilitychange', onVis);
   }, [reload]);
 
   return (
@@ -88,7 +89,7 @@ export default function ReviewsHome({ title = 'Ulasan Warga Sekolah' }: { title?
                   {r.is_verified && <VerifiedBadge size={15} />}
                 </div>
                 <p className="mt-0.5 text-[11px] text-muted">{fmtDate(r.created_at)}</p>
-                <p className="mt-2 line-clamp-4 flex-1 text-[13px] leading-relaxed text-slate-600">{r.body}</p>
+                <p className="mt-2 line-clamp-4 flex-1 text-[13px] leading-relaxed text-slate-600">{r.body?.trim() || '(tanpa komentar tertulis)'}</p>
                 {r.reply && (
                   <div className="mt-3 rounded-xl bg-softblue p-2.5">
                     <p className="text-[10.5px] font-bold uppercase tracking-wide text-academic">Balasan sekolah</p>

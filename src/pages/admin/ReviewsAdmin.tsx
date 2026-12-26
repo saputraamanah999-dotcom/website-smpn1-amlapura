@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react';
 import { useAuth } from '../../contexts/AuthContext';
 import { useFetch } from '../../lib/hooks';
+import { useLiveTables } from '../../lib/realtime';
 import { del, put } from '../../lib/api';
 import { fmtDate } from '../../lib/format';
 import { Badge, Button, Card, EmptyState, ErrorState, Skeleton, Textarea, Toggle, useToast, cn } from '../../components/ui';
@@ -21,10 +22,13 @@ export default function ReviewsAdmin() {
   const [busy, setBusy] = useState<string | null>(null);
   const [q, setQ] = useState('');
 
+  // REALTIME: ulasan baru dan balasan tampil seketika di panel admin juga.
+  useLiveTables(['reviews'], () => { reloadList(); }, 6000);
   useEffect(() => {
-    const t = setInterval(() => { if (document.visibilityState === 'visible') reloadStats(); }, 15000);
-    return () => clearInterval(t);
-  }, [reloadStats]);
+    const onVis = () => { if (document.visibilityState === 'visible') { reloadList(); } };
+    document.addEventListener('visibilitychange', onVis);
+    return () => document.removeEventListener('visibilitychange', onVis);
+  }, [reloadList]);
 
   if (!can('settings.manage')) {
     return (

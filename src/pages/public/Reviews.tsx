@@ -9,6 +9,7 @@ import VerifiedBadge from '../../components/VerifiedBadge';
 import ReviewsStats, { type ReviewStats } from '../../components/ReviewsStats';
 import { Badge, Button, Card, EmptyState, ErrorState, Field, Input, Notice, PageHero, Skeleton, Textarea, cn, useToast } from '../../components/ui';
 import { useFetch } from '../../lib/hooks';
+import { useLiveTables } from '../../lib/realtime';
 import { post } from '../../lib/api';
 import { fmtDate } from '../../lib/format';
 
@@ -30,12 +31,15 @@ export default function Reviews() {
   const [filter, setFilter] = useState<number>(0);
   const [visible, setVisible] = useState(6);
 
-  // Angka dan daftar diperbarui otomatis setiap 15 detik (dan saat tab kembali aktif).
+  // REALTIME: daftar & angka diperbarui seketika lewat Supabase Realtime
+  // (websocket) dengan polling sidik-jari sebagai cadangan — tidak lagi
+  // menunggu 15 detik. Balasan sekolah langsung tampil begitu disimpan admin.
+  useLiveTables(['reviews'], () => { reloadStats(); reloadList(); }, 6000);
+  // Tetap muat ulang saat tab kembali aktif (perangkat tidur dapat melewatkan event).
   useEffect(() => {
-    const t = setInterval(() => { if (document.visibilityState === 'visible') { reloadStats(); reloadList(); } }, 15000);
     const onVis = () => { if (document.visibilityState === 'visible') { reloadStats(); reloadList(); } };
     document.addEventListener('visibilitychange', onVis);
-    return () => { clearInterval(t); document.removeEventListener('visibilitychange', onVis); };
+    return () => document.removeEventListener('visibilitychange', onVis);
   }, [reloadStats, reloadList]);
 
   const changeFilter = (f: number) => { setFilter(f); setVisible(6); };
