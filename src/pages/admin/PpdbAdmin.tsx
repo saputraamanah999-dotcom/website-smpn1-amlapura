@@ -1,17 +1,24 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Icon from '../../components/Icon';
-import { Badge, Button, Card, EmptyState, ErrorState, Field, Input, Modal, Pagination, Select, Skeleton, Textarea, useToast } from '../../components/ui';
+import { Badge, Button, Card, EmptyState, ErrorState, Field, Input, Modal, Pagination, Select, Skeleton, Textarea, Toggle, useToast, cn } from '../../components/ui';
 import { useFetch, useDebounced } from '../../lib/hooks';
 import { useAuth } from '../../contexts/AuthContext';
+import { useSite } from '../../contexts/SiteContext';
 import { get, put, qs } from '../../lib/api';
 import { downloadCsv, fmtDate, statusLabel, statusTone } from '../../lib/format';
 
 const STATUSES = ['submitted', 'review', 'needs_correction', 'accepted', 'rejected', 'waitlisted'];
 
+/** Kunci pengaturan jadwal SPMB yang bisa diatur langsung dari halaman ini. */
+const SPMB_KEYS = ['ppdb_open', 'spmb_open_date', 'spmb_close_date', 'spmb_deadline', 'spmb_announce_date'] as const;
+
 export default function PpdbAdmin() {
-  const { can } = useAuth();
+  const { can, me } = useAuth();
   const toast = useToast();
+  const { settings: publicSettings } = useSite();
   const allowed = can('admissions.manage');
+  const canSettings = can('settings.manage');
+  const isSuper = !!me?.roles?.includes('super_admin');
   const [page, setPage] = useState(1);
   const [search, setSearch] = useState('');
   const debounced = useDebounced(search, 350);
@@ -29,6 +36,43 @@ export default function PpdbAdmin() {
   const summary = useFetch<any>(allowed ? '/api/admin?resource=ppdb_registrations&op=summary' : null, [tick]);
   const sources: { label: string; value: number }[] = summary.data?.data || [];
   const maxSource = Math.max(1, ...sources.map((s) => s.value));
+
+  /* ---- Pengaturan jadwal SPMB (buka/tutup, batas, tanggal pengumuman) ---- */
+  const settingRowsRes = useFetch<any>(allowed && canSettings ? '/api/admin?resource=site_settings&limit=100&sort=id&order=asc' : null);
+  const settingRows: any[] = settingRowsRes.data?.data || [];
+  const [spmbForm, setSpmbForm] = useState<Record<string, string>>({});
+  const [spmbSaving, setSpmbSaving] = useState(false);
+  useEffect(() => {
+    const init: Record<string, string> = {};
+    SPMB_KEYS.forEach((k) => { init[k] = (settingRows.find((r) => r.key === k)?.value ?? publicSettings[k] ?? '') as string; });
+    setSpmbForm(init);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settingRowsRes.data]);
+
+  const spmbDirty = SPMB_KEYS.filter((k) => {
+    const row = settingRows.find((r) => r.key === k);
+    return row && (spmbForm[k] ?? '') !== (row.value ?? '');
+  });
+
+  const saveSpmbSchedule = async () => {
+    if (!spmbDirty.length) return toast.info('Tidak ada perubahan jadwal yang perlu disimpan.');
+    setSpmbSaving(true);
+    const fails: string[] = [];
+    for (const k of spmbDirty) {
+      const row = settingRows.find((r) => r.key === k);
+      if (!row) { fails.push(k); continue; }
+      try {
+        await put('/api/admin', { resource: 'site_settings', id: row.id, value: spmbForm[k] ?? '' });
+      } catch (e: any) { fails.push(`${k}: ${e?.message || 'gagal'}`); }
+    }
+    setSpmbSaving(false);
+    if (fails.length) toast.error(`Sebagian gagal: ${fails.join(' · ')}`);
+    else toast.success('Jadwal SPMB tersimpan — halaman publik langsung mengikuti.');
+    settingRowsRes.reload?.();
+    setTick((t) => t + 1);
+  };
+
+  const spmbOpenNow = spmbForm.ppdb_open === 'true' || spmbForm.ppdb_open === 'ya';
 
   if (!allowed) {
     return (
@@ -116,6 +160,50 @@ export default function PpdbAdmin() {
           <Button variant="outline" size="sm" onClick={() => setTick((t) => t + 1)}><Icon name="refresh" className="h-4 w-4" /> Muat ulang</Button>
         </div>
       </div>
+
+      {/* PENGATURAN JADWAL SPMB — bukan cuma cek pendaftar: sekolah bisa
+          membuka/menutup pendaftaran dan menetapkan tanggal lewat kalender. */}
+      {canSettings ? (
+        <Card className="p-6">
+          <div className="flex flex-wrap items-start justify-between gap-3">
+            <div>
+              <h2 className="flex items-center gap-2 text-[16px] font-bold text-navy"><Icon name="calendar-days" className="h-4 w-4 text-academic" /> Jadwal &amp; Status Pendaftaran SPMB</h2>
+              <p className="mt-1 max-w-2xl text-[13.5px] text-muted">Sakelar membuka/menutup pendaftaran; tanggal dipilih lewat kalender. Halaman SPMB publik, formulir, dan hitung mundur otomatis mengikuti nilai di sini.</p>
+            </div>
+            <Badge tone={spmbOpenNow ? 'green' : 'red'} dot>{spmbOpenNow ? 'Pendaftaran TERBUKA' : 'Pendaftaran TERTUTUP'}</Badge>
+          </div>
+          <div className="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="rounded-2xl border border-line bg-mist/30 p-4 sm:col-span-2 lg:col-span-1">
+              <p className="text-[12.5px] font-bold text-navy">Status pendaftaran</p>
+              <div className="mt-3 flex items-center gap-3">
+                <Toggle checked={spmbOpenNow} onChange={(v) => setSpmbForm((f) => ({ ...f, ppdb_open: v ? 'true' : 'false' }))} label="Buka/tutup pendaftaran SPMB" disabled={!isSuper && !canSettings} />
+                <span className={cn('text-[12.5px] font-semibold', spmbOpenNow ? 'text-success' : 'text-muted')}>{spmbOpenNow ? 'Aktif' : 'Nonaktif'}</span>
+              </div>
+              <p className="mt-2 text-[11.5px] text-muted">Nonaktif = formulir ditolak server dengan pesan "belum dibuka".</p>
+            </div>
+            <Field label="Tanggal mulai pendaftaran" hint="Kosong = sudah dianggap buka">
+              <Input type="date" value={spmbForm.spmb_open_date || ''} onChange={(e) => setSpmbForm((f) => ({ ...f, spmb_open_date: e.target.value }))} aria-label="Tanggal mulai SPMB" />
+            </Field>
+            <Field label="Tanggal akhir pendaftaran" hint="Hari terakhir menerima formulir">
+              <Input type="date" value={spmbForm.spmb_close_date || ''} onChange={(e) => setSpmbForm((f) => ({ ...f, spmb_close_date: e.target.value }))} aria-label="Tanggal akhir SPMB" />
+            </Field>
+            <Field label="Tanggal pengumuman hasil" hint="Tampil di halaman SPMB publik">
+              <Input type="date" value={spmbForm.spmb_announce_date || ''} onChange={(e) => setSpmbForm((f) => ({ ...f, spmb_announce_date: e.target.value }))} aria-label="Tanggal pengumuman SPMB" />
+            </Field>
+            <Field label="Batas hitung mundur (deadline)" hint="Memunculkan kartu hitung mundur di /spmb">
+              <Input type="date" value={spmbForm.spmb_deadline || ''} onChange={(e) => setSpmbForm((f) => ({ ...f, spmb_deadline: e.target.value }))} aria-label="Batas waktu SPMB" />
+            </Field>
+          </div>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-line pt-4">
+            <p className="text-[12.5px] text-muted">{spmbDirty.length > 0 ? `${spmbDirty.length} jadwal berubah — simpan sekali.` : 'Jadwal sudah tersimpan.'}</p>
+            <Button onClick={saveSpmbSchedule} loading={spmbSaving} disabled={spmbDirty.length === 0}><Icon name="save" className="h-4 w-4" /> Simpan Jadwal</Button>
+          </div>
+        </Card>
+      ) : (
+        <Card className="p-5">
+          <p className="text-[13.5px] text-muted"><Icon name="info" className="mr-1.5 inline h-4 w-4 text-academic" /> Membuka/menutup pendaftaran dan mengatur jadwal memerlukan izin <b>Pengaturan Situs</b>. Hubungi Super Admin bila tombol jadwal tidak tampil.</p>
+        </Card>
+      )}
 
       {/* Grafik sumber informasi pendaftar (pertanyaan "Tahu sekolah ini dari mana?") */}
       <Card className="p-6">

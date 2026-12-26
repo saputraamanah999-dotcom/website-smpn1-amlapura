@@ -438,6 +438,9 @@ export function Ppdb() {
   const requiredDocs = String(settings.ppdb_required_docs || '').split(',').map((s) => s.trim()).filter((s) => s && DOC_TYPES.includes(s));
   // Batas akhir pendaftaran untuk kartu hitung mundur (settings.spmb_deadline, YYYY-MM-DD).
   const deadline = (settings.spmb_deadline || '').trim();
+  // Tanggal pengumuman hasil seleksi (settings.spmb_announce_date, YYYY-MM-DD) —
+  // diatur lewat kalender di Admin → SPMB/PPDB → Jadwal & Status Pendaftaran.
+  const announceDate = (settings.spmb_announce_date || '').trim();
   // Kelengkapan berkas wajib menurut klien (server memvalidasi ulang saat dikirim).
   const missingDocs = requiredDocs.filter((t) => !docs.some((d) => d.doc_type === t));
 
@@ -700,6 +703,14 @@ export function Ppdb() {
         {/* Kartu hitung mundur penutupan SPMB (settings.spmb_deadline) — hanya di halaman /spmb,
             tepat di atas formulir pendaftaran. Saat deadline lewat, berubah menjadi pita pengumuman. */}
         {deadline && <SpmbDeadlineCountdown deadline={deadline} />}
+
+        {/* Tanggal pengumuman hasil (diatur admin di SPMB → Jadwal & Status). */}
+        {announceDate && (
+          <div className="mt-4 flex flex-wrap items-center gap-3 rounded-2xl border border-gold/40 bg-gold/5 px-5 py-4">
+            <Icon name="megaphone" className="h-5 w-5 shrink-0 text-gold" />
+            <p className="text-[14px] text-navy"><b>Pengumuman hasil seleksi:</b> {fmtDate(`${announceDate}T00:00:00+08:00`)}. Hasil dapat dicek di halaman ini melalui menu <b>Lacak Status</b> dengan nomor pendaftaran &amp; tanggal lahir.</p>
+          </div>
+        )}
 
         <div className="mt-8 grid gap-6 lg:grid-cols-[1fr_380px]">
           <Card className="p-6 sm:p-8">
