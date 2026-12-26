@@ -196,65 +196,92 @@
 
 /* ---------------------------------------------------------------------------
    Mode gelap (tema Gratha Jnana). Diterapkan lewat kelas .dark pada <html>.
-   Override terbatas pada token warna utama yang dipakai di seluruh komponen.
+   STRATEGI BARU (pembenahan kontras menyeluruh):
+   1. Variabel tema Tailwind v4 DIFLIP langsung pada .dark untuk warna yang
+      berperan tunggal (tinta teks terang / permukaan terang / garis). Karena
+      semua utilitas Tailwind v4 memakai var(--color-*), varian opacity seperti
+      text-ink/70 atau bg-mist/60 ikut terang OTOMATIS tanpa daftar per-kelas.
+   2. Kelas khusus (bg-navy, gradien, dll.) tetap dipertahankan sebagai permukaan
+      gelap merek sehingga kontras teks putih di atasnya tidak rusak.
+   Palet lebih CERAH dari sebelumnya — tidak suram: permukaan biru laut jelas,
+   teks hampir putih, teks sekunder biru pucat terang.
 --------------------------------------------------------------------------- */
-.dark { color-scheme: dark; }
-.dark body { background-color: #0B1B2E; color: #EAF2FA; }
-.dark .bg-mist { background-color: #0B1B2E; }
-.dark .bg-tint { background-color: #10263D; }
-.dark .bg-white { background-color: #11263D; }
-.dark .bg-softblue { background-color: #132C47; }
-.dark .bg-mist\/70, .dark .bg-mist\/60, .dark .bg-mist\/50, .dark .bg-mist\/40, .dark .bg-mist\/30 { background-color: rgba(23, 43, 74, 0.55); }
-.dark .bg-softblue\/70, .dark .bg-softblue\/60, .dark .bg-softblue\/50, .dark .bg-softblue\/40 { background-color: rgba(23, 43, 74, 0.6); }
-.dark .bg-white\/90, .dark .bg-white\/80, .dark .bg-white\/70 { background-color: rgba(18, 32, 58, 0.92); }
-.dark .text-navy { color: #F2F7FD; }
-.dark .text-ink { color: #E7EEF7; }
-.dark .text-muted { color: #A9BCD0; }
-.dark .text-slate-600, .dark .text-slate-700, .dark .text-slate-500 { color: #C3D2E2; }
-.dark .text-slate-400 { color: #8FA3BC; }
-.dark .border-line { border-color: #1F3A57; }
-.dark .border-line\/70, .dark .border-line\/80 { border-color: rgba(36, 57, 92, 0.85); }
-.dark .border-white\/70 { border-color: rgba(255, 255, 255, 0.08); }
-.dark .hover\:bg-softblue:hover { background-color: #17324F; }
-.dark .hover\:bg-mist\/50:hover, .dark .hover\:bg-mist\/60:hover { background-color: rgba(23, 43, 74, 0.5); }
-.dark .glass { background: rgba(15, 28, 51, 0.88); border-color: rgba(255, 255, 255, 0.08); }
-.dark header.sticky { background-color: #0E2136; border-color: #1F3A57; }
-.dark .prose-school { color: #C7D5E6; }
-.dark .prose-school h2, .dark .prose-school h3, .dark .prose-school strong { color: #EAF2FB; }
-.dark .prose-school blockquote { background: #16294A; color: #C7D5E6; }
-.dark .prose-school th { background: #172B4A; color: #EAF2FB; }
-.dark .prose-school td { border-color: #1F3A57; }
+.dark {
+  color-scheme: dark;
+  --color-ink: #ECF4FC;
+  --color-muted: #A9C0D6;
+  --color-mist: #0C2136;
+  --color-ivory: #0C2136;
+  --color-tint: #112B45;
+  --color-softblue: #15314D;
+  --color-line: #2A4E72;
+}
+.dark body { background-color: #0A1A2F; color: #ECF4FC; }
+.dark .bg-mist { background-color: #0C2136; }
+.dark .bg-tint { background-color: #112B45; }
+.dark .bg-white { background-color: #142F4B; }
+.dark .bg-softblue { background-color: #15314D; }
+.dark .bg-mist\/70, .dark .bg-mist\/60, .dark .bg-mist\/50, .dark .bg-mist\/40, .dark .bg-mist\/30 { background-color: rgba(21, 49, 77, 0.55); }
+.dark .bg-softblue\/70, .dark .bg-softblue\/60, .dark .bg-softblue\/50, .dark .bg-softblue\/40 { background-color: rgba(21, 49, 77, 0.6); }
+.dark .bg-white\/90, .dark .bg-white\/80, .dark .bg-white\/70 { background-color: rgba(18, 33, 54, 0.94); }
+.dark .bg-white\/95 { background-color: rgba(18, 33, 54, 0.96); }
+.dark .bg-white\/60, .dark .bg-white\/50, .dark .bg-white\/40, .dark .bg-white\/30 { background-color: rgba(21, 49, 77, 0.55); }
+.dark .bg-navy\/90, .dark .bg-navy\/80 { background-color: rgba(10, 26, 47, 0.92); }
+.dark .text-navy { color: #F4F9FE; }
+.dark .text-royal, .dark .text-academic { color: #74BDF0; }
+.dark .text-ink { color: #ECF4FC; }
+.dark .text-muted { color: #A9C0D6; }
+.dark .text-slate-700, .dark .text-slate-600 { color: #CFDFF0; }
+.dark .text-slate-500 { color: #B7CBDF; }
+.dark .text-slate-400 { color: #9EB5CB; }
+.dark .text-slate-300, .dark .text-slate-200 { color: #B9C9DC; }
+.dark .text-danger { color: #FF9C94; }
+.dark .text-success { color: #74E3AB; }
+.dark .text-warning { color: #FFC65F; }
+.dark .text-gold { color: #F3C64B; }
+.dark .border-line { border-color: #2A4E72; }
+.dark .border-line\/70, .dark .border-line\/80 { border-color: rgba(42, 78, 114, 0.85); }
+.dark .border-white\/70, .dark .border-white\/60 { border-color: rgba(255, 255, 255, 0.09); }
+.dark .hover\:bg-softblue:hover { background-color: #1A3A5C; }
+.dark .hover\:bg-mist\/50:hover, .dark .hover\:bg-mist\/60:hover { background-color: rgba(21, 49, 77, 0.5); }
+.dark .hover\:bg-white:hover { background-color: rgba(26, 58, 92, 0.6); }
+.dark .glass { background: rgba(16, 36, 61, 0.9); border-color: rgba(255, 255, 255, 0.09); }
+.dark header.sticky { background-color: #0E2540; border-color: #2A4E72; }
+.dark .prose-school { color: #CFE1F2; }
+.dark .prose-school h2, .dark .prose-school h3, .dark .prose-school strong { color: #F0F7FE; }
+.dark .prose-school blockquote { background: #17324F; color: #CFE1F2; }
+.dark .prose-school th { background: #182F4D; color: #F0F7FE; }
+.dark .prose-school td { border-color: #2A4E72; }
 .dark .prose-school a { color: #8FC7F5; }
-.dark .prose-school code { background: #16294A; color: #EAF2FB; }
-.dark .prose-school hr { border-color: #1F3A57; }
+.dark .prose-school code { background: #17324F; color: #F0F7FE; }
+.dark .prose-school hr { border-color: #2A4E72; }
 
 /* ---- Pembenahan kontras tema gelap (lanjutan) ----
-   Kelas-kelas berikut belum tercakup override di atas sehingga teks jadi
-   gelap di atas kartu gelap / petunjuk input tak terbaca saat mode gelap. */
-.dark .text-danger { color: #F58B85; }
-.dark .text-success { color: #6EDBA2; }
-.dark .text-warning { color: #F5BC55; }
-.dark .text-slate-200, .dark .text-slate-300 { color: #B9C9DC; }
-.dark .text-ink\/70, .dark .text-navy\/70 { color: #C3D2E2; }
-.dark .bg-slate-100, .dark .bg-slate-200 { background-color: #16294A; }
-.dark .bg-slate-300 { background-color: #22405F; }
-.dark .bg-white\/95 { background-color: rgba(18, 32, 58, 0.95); }
-.dark .bg-white\/60, .dark .bg-white\/50, .dark .bg-white\/40, .dark .bg-white\/30 { background-color: rgba(23, 43, 74, 0.55); }
-.dark .hover\:bg-white:hover { background-color: rgba(23, 43, 74, 0.6); }
-.dark input::placeholder, .dark textarea::placeholder { color: #7E93AB; opacity: 1; }
-.dark input:disabled, .dark textarea:disabled, .dark select:disabled { background-color: #0F2138; color: #8FA3BC; }
-.dark .placeholder\:text-slate-400::placeholder { color: #7E93AB; opacity: 1; }
-.dark .disabled\:bg-slate-50:disabled { background-color: #0F2138; }
-.dark .disabled\:text-slate-500:disabled { color: #8FA3BC; }
-/* Elemen turunan yang beku di gelap: kbd, tabel admin, dan pemisah baris */
-.dark kbd { background-color: #16294A; border-color: #22405F; color: #DCE9F7; }
-.dark table { border-color: #1F3A57; }
-.dark th { color: #EAF2FB; }
+   Elemen formulir, tabel admin, dan komponen turunan agar teks TETAP TERANG. */
+.dark .text-ink\/70, .dark .text-ink\/60, .dark .text-navy\/70, .dark .text-navy\/60 { color: #C7D8EA; }
+.dark .bg-slate-100, .dark .bg-slate-200 { background-color: #183452; }
+.dark .bg-slate-300, .dark .bg-slate-50 { background-color: #22405F; }
+.dark .disabled\:bg-slate-50:disabled { background-color: #0F2540; }
+.dark .disabled\:text-slate-500:disabled { color: #8FA9C2; }
+.dark input, .dark select, .dark textarea {
+  background-color: #10293F;
+  border-color: #2E5175;
+  color: #ECF4FC;
+}
+.dark input:focus, .dark select:focus, .dark textarea:focus { border-color: #3BA7E0; }
+.dark input::placeholder, .dark textarea::placeholder { color: #86A1BB; opacity: 1; }
+.dark .placeholder\:text-slate-400::placeholder { color: #86A1BB; opacity: 1; }
+.dark input:disabled, .dark textarea:disabled, .dark select:disabled { background-color: #0F2540; color: #8FA9C2; }
+.dark input[type="checkbox"], .dark input[type="radio"] { accent-color: #3BA7E0; }
+.dark kbd { background-color: #183452; border-color: #22405F; color: #DCE9F7; }
+.dark table { border-color: #2A4E72; }
+.dark th { color: #F0F7FE; }
 .dark td { color: #DCE9F7; }
-.dark .divide-line > :not([hidden]) ~ :not([hidden]) { border-color: #1F3A57; }
+.dark .divide-line > :not([hidden]) ~ :not([hidden]) { border-color: #2A4E72; }
 .dark .ring-white\/70 { --tw-ring-color: rgba(11, 27, 46, 0.7); }
-.dark .skeleton { background: #1A2C4A; }
+.dark .skeleton { background: #1C3856; }
 .dark .section-divider-line { background: linear-gradient(90deg, transparent, rgba(201, 162, 75, 0.5), rgba(201, 162, 75, 0.6)); }
+.dark a { text-underline-offset: 3px; }
 
 /* ---- Animasi halus (menghormati prefers-reduced-motion) ---- */
 [data-reveal] { opacity: 0; transform: translateY(20px); transition: opacity 0.65s cubic-bezier(0.22, 1, 0.36, 1), transform 0.65s cubic-bezier(0.22, 1, 0.36, 1); }
