@@ -295,6 +295,10 @@ export default async function handler(req, res) {
         if (existing.key && lockedKeys.has(existing.key) && !ctx.roles.includes('super_admin')) {
           return fail(res, 403, 'Pengaturan ini terkunci. Nama resmi sekolah dan watermark hanya dapat diubah oleh Super Admin melalui konfigurasi server.');
         }
+        // Kolom value bertipe NOT NULL: nilai kosong disimpan sebagai string
+        // kosong, bukan null (menyembuhkan error "violates not-null constraint"
+        // saat admin mengosongkan URL media sosial lalu menyimpan).
+        if (payload.value === null || payload.value === undefined) payload.value = '';
         delete payload.is_locked;
       }
       delete payload.slug; // slug immutable after creation unless explicitly provided below
