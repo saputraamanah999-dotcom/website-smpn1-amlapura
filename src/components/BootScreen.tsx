@@ -6,14 +6,14 @@ import SchoolKid from './SchoolKid';
 import { cn } from './ui';
 
 /**
- * Layar pemuatan awal yang terasa dan indah: ~5 detik dengan ANIMASI
- * PERSENTASE 0–100 dan progres bar yang mengikuti, lalu memudar halus.
+ * Layar pemuatan awal yang terasa dan indah: CEPAT (min 2,6 detik) dengan
+ * ANIMASI PERSENTASE 0–100 dan progres bar yang mengikuti, lalu memudar halus.
  *
  * Alur:
- *  - Persentase naik halus (eased) menuju 99 selama ~4,2 detik pertama;
- *  - saat data situs + sesi + font siap DAN minimal 5 detik berlalu,
+ *  - Persentase naik halus (eased) menuju 99 selama ~2,2 detik pertama;
+ *  - saat data situs + sesi + font siap DAN minimal 2,6 detik berlalu,
  *    lompat ke 100 lalu fade 0,65 detik sebelum konten tampil;
- *  - pengaman: tidak akan pernah lebih dari 9 detik.
+ *  - pengaman: tidak akan pernah lebih dari 6 detik.
  */
 export default function BootScreen() {
   const { loading: siteLoading, settings } = useSite();
@@ -26,16 +26,16 @@ export default function BootScreen() {
   const [kidIn, setKidIn] = useState(false);
   const reduceMotion = useReducedMotion();
 
-  // Karakter sapa kecil: muncul setelah logo tersusun (sekitar 2,2 detik)
-  // lalu mengikuti layar boot memudar — hanya di boot screen, tetap ringan.
+  // Karakter sapa kecil: muncul lebih awal (1,3 detik) agar sempat terlihat
+  // pada durasi boot yang kini lebih cepat, lalu ikut memudar.
   useEffect(() => {
-    const t = setTimeout(() => setKidIn(true), 2200);
+    const t = setTimeout(() => setKidIn(true), 1300);
     return () => clearTimeout(t);
   }, []);
 
   useEffect(() => {
-    const min = setTimeout(() => setMinElapsed(true), 5000);
-    const max = setTimeout(() => setMaxElapsed(true), 9000);
+    const min = setTimeout(() => setMinElapsed(true), 2600);
+    const max = setTimeout(() => setMaxElapsed(true), 6000);
     return () => {
       clearTimeout(min);
       clearTimeout(max);
@@ -53,11 +53,11 @@ export default function BootScreen() {
     return () => { alive = false; };
   }, []);
 
-  // Persentase halus: target 99 dalam 4,2 detik (ease-out), berhenti di 99
+  // Persentase halus: target 99 dalam 2,2 detik (ease-out), berhenti di 99
   // sampai semua data siap, lalu langsung 100 saat selesai.
   useEffect(() => {
     const started = performance.now();
-    const dur = 4200;
+    const dur = 2200;
     const id = setInterval(() => {
       const t = Math.min(1, (performance.now() - started) / dur);
       const eased = 1 - Math.pow(1 - t, 2.2);

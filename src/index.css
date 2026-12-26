@@ -482,6 +482,11 @@ button:active:not(:disabled) { transform: scale(.96); }
   letter-spacing: 0.22em;
   text-transform: uppercase;
   color: #8B6914;
+  max-width: min(88vw, 34rem);
+  padding: 0 0.75rem;
+  text-align: center;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
 }
 .boot-bar { width: 200px; height: 4px; margin-top: 0.9rem; border-radius: 999px; background: rgba(18, 53, 91, 0.1); overflow: hidden; }
 .boot-bar span { display: block; height: 100%; border-radius: 999px; background: linear-gradient(90deg, var(--color-sky), var(--color-gold)); transition: width 0.18s linear; }
