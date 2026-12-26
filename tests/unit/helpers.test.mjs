@@ -106,7 +106,9 @@ test('arsitektur v5.1: API digabung menjadi maks 6 fungsi (hemat kuota Vercel Ho
   }
   const files = readdirSync(new URL('../../api', import.meta.url)).filter((f) => f.endsWith('.js') && f !== '_lib');
   assert.ok(files.length <= 12, `jumlah fungsi serverless harus <= 12, ada ${files.length}`);
-  assert.ok(files.length <= 6, `target penggabungan v5.1: <= 6 fungsi, ada ${files.length}`);
+  // v5.3 menambah api/meta.js (share preview WA realtime) → 7 fungsi;
+  // tetap jauh di bawah kuota Hobby (12) dan semua op ringan tetap di core.js.
+  assert.ok(files.length <= 7, `target penggabungan: <= 7 fungsi (v5.3 +meta), ada ${files.length}`);
   // Rewrite jalur lama tetap ada sebagai jaring pengaman
   const cfg = JSON.parse(readFileSync(new URL('../../vercel.json', import.meta.url), 'utf8'));
   assert.equal(cfg.rewrites.some((r) => r.source === '/api/reviews'), true, 'rewrite /api/reviews harus ada');
