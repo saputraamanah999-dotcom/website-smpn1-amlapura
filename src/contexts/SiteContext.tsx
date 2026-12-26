@@ -15,6 +15,21 @@ type SiteValue = {
 
 const SiteContext = createContext<SiteValue>({ settings: {}, menus: [], banners: [], loading: true, refresh: () => {} });
 
+/**
+ * Terapkan logo dari Pengaturan Situs ke SELURUH ikon browser: favicon.ico,
+ * favicon png/svg, dan apple-touch-icon — sehingga logo yang diunggah admin
+ * langsung dipakai di tab browser tanpa perlu build ulang.
+ */
+function applyLogoToIcons(logo: string) {
+  const href = /^https?:\/\//i.test(logo) || logo.startsWith('/') ? logo : `${window.location.origin}${logo}`;
+  document.querySelectorAll<HTMLLinkElement>('link[rel="icon"], link[rel="apple-touch-icon"]').forEach((el) => {
+    el.setAttribute('href', href);
+  });
+  // Sembunyikan ikon SVG lama bila logo baru bukan SVG agar tidak dipilih browser.
+  const svgLink = document.querySelector<HTMLLinkElement>('link[rel="icon"][type="image/svg+xml"]');
+  if (svgLink && !/\.svg(\?|$)/i.test(href)) svgLink.remove();
+}
+
 export function SiteProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<Record<string, string>>({});
   const [menus, setMenus] = useState<MenuItem[]>([]);
@@ -38,8 +53,7 @@ export function SiteProvider({ children }: { children: ReactNode }) {
       setBanners((b && Array.isArray(b.data) ? b.data : []) as Banner[]);
       // Favicon awal mengikuti logo sekolah jika sudah diunggah.
       const logo = (settingsMap.logo_url || '').trim();
-      const icon = document.querySelector('link[rel="icon"]');
-      if (icon && logo) icon.setAttribute('href', logo);
+      if (logo) applyLogoToIcons(logo);
       setLoading(false);
     });
     return () => {
@@ -53,7 +67,7 @@ export function SiteProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (/^#[0-9a-fA-F]{6}$/.test(warna || '')) document.documentElement.style.setProperty('--color-navy', warna);
     else document.documentElement.style.removeProperty('--color-navy');
-    if (logoUrl) document.querySelector('link[rel="icon"]')?.setAttribute('href', logoUrl);
+    if (logoUrl) applyLogoToIcons(logoUrl);
   }, [warna, logoUrl]);
 
   const refresh = useCallback(() => setTick((t) => t + 1), []);
