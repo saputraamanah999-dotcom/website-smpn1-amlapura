@@ -5,7 +5,7 @@ import Seo from '../../components/Seo';
 import Icon from '../../components/Icon';
 import BrandIcon from '../../components/BrandIcon';
 import RichText from '../../components/RichText';
-import { Accordion, Badge, Button, Card, EmptyState, ErrorState, Field, Input, LinkButton, Notice, PageHero, Pagination, SectionHeading, Select, Skeleton, Textarea, useToast } from '../../components/ui';
+import { Accordion, Badge, Button, Card, EmptyState, ErrorState, Field, Input, LinkButton, Modal, Notice, PageHero, Pagination, SectionHeading, Select, Skeleton, Textarea, cn, useToast } from '../../components/ui';
 import { useFetch, useDebounced } from '../../lib/hooks';
 import { fmtDate, statusLabel, statusTone } from '../../lib/format';
 import { get, post } from '../../lib/api';
@@ -202,13 +202,56 @@ function LetterRequestPanel() {
 }
 
 export function Services() {
+  const toast = useToast();
   const { data, loading, error, reload } = useFetch<any>('/api/content?resource=services');
+  /* --- Pengajuan layanan yang BERFUNGSI: formulir nyata tersimpan di server,
+         menghasilkan kode pelacakan, dan memunculkan notifikasi untuk admin. --- */
+  const [applyService, setApplyService] = useState<any>(null);
+  const [applyForm, setApplyForm] = useState({ applicant_name: '', contact: '', purpose: '', consent: false });
+  const [applyErrors, setApplyErrors] = useState<Record<string, string>>({});
+  const [applyBusy, setApplyBusy] = useState(false);
+  const [applyCode, setApplyCode] = useState<string | null>(null);
+
+  const openApply = (s: any) => {
+    setApplyService(s);
+    setApplyCode(null);
+    setApplyErrors({});
+    setApplyForm({ applicant_name: '', contact: '', purpose: '', consent: false });
+  };
+
+  const submitApply = async (e: React.FormEvent) => {
+    e.preventDefault();
+    const errs: Record<string, string> = {};
+    if (applyForm.applicant_name.trim().length < 2) errs.applicant_name = 'Nama minimal 2 karakter.';
+    if (applyForm.contact.trim().length < 6) errs.contact = 'Nomor WhatsApp atau email wajib diisi agar petugas dapat menghubungi Anda.';
+    if (applyForm.purpose.trim().length < 5) errs.purpose = 'Uraian keperluan minimal 5 karakter.';
+    if (!applyForm.consent) errs.consent = 'Persetujuan pemrosesan data diperlukan.';
+    setApplyErrors(errs);
+    if (Object.keys(errs).length) return;
+    setApplyBusy(true);
+    try {
+      const res = await post<any>('/api/public-forms', {
+        form: 'letter-request',
+        applicant_name: applyForm.applicant_name,
+        contact: applyForm.contact,
+        letter_type: `Layanan: ${applyService?.name || 'Umum'}`,
+        purpose: applyForm.purpose,
+      });
+      setApplyCode(res.request_code);
+      track('form_submit', { meta: { form: 'service-request' } });
+      toast.success('Permohonan terkirim ke petugas sekolah.');
+    } catch (err: any) {
+      toast.error(err?.message || 'Gagal mengirim permohonan. Coba lagi.');
+    } finally {
+      setApplyBusy(false);
+    }
+  };
+
   return (
     <>
-      <Seo title="Pelayanan — SMP Negeri 1 Amlapura" description="Katalog layanan sekolah: persyaratan, alur, waktu, biaya, dan kontak petugas." />
-      <PageHero title="Katalog Pelayanan" subtitle="Layanan administrasi dan informasi untuk peserta didik, orang tua, dan masyarakat." crumbs={[{ label: 'Beranda', to: '/' }, { label: 'Informasi', to: '/informasi' }, { label: 'Pelayanan' }]} />
+      <Seo title="Pelayanan — SMP Negeri 1 Amlapura" description="Katalog layanan sekolah: persyaratan, alur, waktu, biaya, dan kontak petugas. Ajukan permohonan langsung dari halaman ini." />
+      <PageHero title="Katalog Pelayanan" subtitle="Layanan administrasi dan informasi untuk peserta didik, orang tua, dan masyarakat — lengkap dengan pengajuan online dan kode pelacakan." crumbs={[{ label: 'Beranda', to: '/' }, { label: 'Informasi', to: '/informasi' }, { label: 'Pelayanan' }]} />
       <section className="container-school py-10 sm:py-14">
-        <Notice tone="gold" className="mb-6">Persyaratan, waktu penyelesaian, dan biaya resmi menunggu konfirmasi sekolah. Konten layanan akan diperbarui setelah kebijakan resmi ditetapkan.</Notice>
         {loading ? (
           <div className="grid gap-5 md:grid-cols-2">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-72 rounded-3xl" />)}</div>
         ) : error ? (
@@ -241,7 +284,7 @@ export function Services() {
                   ))}
                 </dl>
                 <div className="mt-5 flex flex-wrap gap-2">
-                  <LinkButton to={`/kontak?subject=${encodeURIComponent(`Layanan: ${s.name}`)}`} size="sm" variant="primary">Ajukan Permohonan</LinkButton>
+                  <Button size="sm" variant="primary" onClick={() => openApply(s)}><Icon name="send" className="h-4 w-4" /> Ajukan Permohonan Online</Button>
                   <LinkButton to="/informasi/faq" size="sm" variant="outline">Lihat FAQ</LinkButton>
                 </div>
               </Card>
@@ -250,6 +293,44 @@ export function Services() {
         )}
         <LetterRequestPanel />
       </section>
+
+      {/* Modal pengajuan layanan — pengajuan NYATA: tersimpan, diberi kode
+          pelacakan, dan memunculkan notifikasi ke petugas/admin. */}
+      <Modal open={!!applyService} onClose={() => setApplyService(null)} title={`Ajukan: ${applyService?.name || ''}`} description="Isi data berikut. Permohonan masuk langsung ke petugas sekolah dan dapat dilacak dengan kode."
+        footer={null}>
+        {applyCode ? (
+          <div className="space-y-4 text-center">
+            <span className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-success/15 text-success"><Icon name="check" className="h-7 w-7" /></span>
+            <p className="text-[15px] font-bold text-navy">Permohonan berhasil dikirim!</p>
+            <div className="rounded-2xl border border-line bg-tint px-4 py-3">
+              <p className="text-[11px] font-semibold uppercase tracking-wider text-muted">Kode pelacakan</p>
+              <p className="mt-1 break-all font-mono text-xl font-bold tracking-wider text-navy">{applyCode}</p>
+            </div>
+            <p className="text-[13px] leading-relaxed text-muted">Simpan kode ini. Pantau status melalui kolom <b>Lacak Pengajuan Surat/Layanan</b> di bagian bawah halaman ini.</p>
+            <Button className="w-full" onClick={() => setApplyService(null)}>Selesai</Button>
+          </div>
+        ) : (
+          <form onSubmit={submitApply} className="space-y-4">
+            <Field label="Nama lengkap" required error={applyErrors.applicant_name}>
+              <Input value={applyForm.applicant_name} onChange={(e) => setApplyForm((f) => ({ ...f, applicant_name: e.target.value }))} placeholder="Contoh: I Made Surya" maxLength={120} />
+            </Field>
+            <Field label="Kontak (WhatsApp / email)" required error={applyErrors.contact}>
+              <Input value={applyForm.contact} onChange={(e) => setApplyForm((f) => ({ ...f, contact: e.target.value }))} placeholder="Contoh: 0812-3456-7890 atau nama@email.com" maxLength={120} />
+            </Field>
+            <Field label="Uraian keperluan" required error={applyErrors.purpose} hint="Jelaskan singkat apa yang dimohonkan dan kondisi Anda.">
+              <Textarea rows={3} value={applyForm.purpose} onChange={(e) => setApplyForm((f) => ({ ...f, purpose: e.target.value }))} placeholder="Contoh: Saya orang tua siswa kelas 8B memohon surat keterangan aktif untuk keperluan administrasi. Terima kasih." maxLength={600} />
+            </Field>
+            <label className={cn('flex items-start gap-3 rounded-2xl border p-3.5', applyErrors.consent ? 'border-danger/50 bg-danger/5' : 'border-line bg-mist/40')}>
+              <input type="checkbox" checked={applyForm.consent} onChange={(e) => setApplyForm((f) => ({ ...f, consent: e.target.checked }))} className="mt-0.5 h-4 w-4 accent-[#3BA7E0]" aria-label="Persetujuan pemrosesan data" />
+              <span className="text-[12.5px] leading-relaxed text-muted">Saya setuju data di atas diproses petugas sekolah untuk menindak permohonan ini, sesuai <Link className="font-semibold text-academic underline" to="/kebijakan-privasi">Kebijakan Privasi</Link>.</span>
+            </label>
+            <div className="flex flex-wrap justify-end gap-2">
+              <Button type="button" variant="outline" onClick={() => setApplyService(null)}>Batal</Button>
+              <Button type="submit" loading={applyBusy}><Icon name="send" className="h-4 w-4" /> Kirim Permohonan</Button>
+            </div>
+          </form>
+        )}
+      </Modal>
     </>
   );
 }
