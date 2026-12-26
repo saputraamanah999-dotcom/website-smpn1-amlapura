@@ -187,7 +187,7 @@ export default function Footer() {
             <Link to="/informasi/pengaduan" className="hover:text-white">Pengaduan</Link>
             <Link to="/kontak" className="hover:text-white">Kontak</Link>
             <a href="/api/sitemap" target="_blank" rel="noreferrer" className="hover:text-white">Peta Situs</a>
-            <Link to="/halaman/kebijakan-privasi" className="hover:text-white">Kebijakan Privasi</Link>
+            <Link to="/kebijakan-privasi" className="hover:text-white">Kebijakan Privasi</Link>
             <Link to="/halaman/tentang-website" className="hover:text-white">Tentang Website</Link>
             <Link to="/login" className="hover:text-white">Login</Link>
             <span>v{settings.site_version || '1.0.0'}</span>

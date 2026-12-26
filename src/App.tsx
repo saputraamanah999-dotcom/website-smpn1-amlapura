@@ -16,6 +16,7 @@ import { Gallery, GalleryDetail } from './pages/public/GalleryPages';
 import { InfoHub, Announcements, Services, Faq, Links, Live, Downloads, Ppid } from './pages/public/InfoPages';
 import { Complaints, Guestbook, Ppdb, Contact } from './pages/public/ServiceForms';
 import { KalenderAkademik, Alumni, LostFound } from './pages/public/ExtraPages';
+import PrivacyPage from './pages/public/PrivacyPage';
 import { LibraryPage, BookDetail } from './pages/public/LibraryPages';
 import { Mading, MadingSubmit, WorkDetail } from './pages/public/MadingPages';
 import { Login, ForgotPassword, ResetPassword } from './pages/auth/AuthPages';
@@ -119,7 +120,7 @@ export default function App() {
                 <Route path="/cari" element={<SearchPage />} />
                 <Route path="/ulasan" element={<Reviews />} />
                 <Route path="/kontak" element={<Contact />} />
-                <Route path="/kebijakan-privasi" element={<Navigate to="/halaman/kebijakan-privasi" replace />} />
+                <Route path="/kebijakan-privasi" element={<PrivacyPage />} />
                 <Route path="*" element={<NotFound />} />
               </Route>
 
