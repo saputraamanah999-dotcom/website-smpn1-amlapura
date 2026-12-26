@@ -52,6 +52,14 @@ export function Gallery() {
   const videosRes = useFetch<any>('/api/content?resource=videos&limit=24');
   const videos: any[] = videosRes.data?.data || [];
   const [playing, setPlaying] = useState<any | null>(null);
+  // TATA LETAK GALERI VIDEO (referensi Galeri Video sekolah lain):
+  // satu VIDEO UTAMA besar di kiri + deretan daftar turun di kanan.
+  // Menekan item daftar menukarnya menjadi video utama; menekan video utama
+  // membuka pemutar penuh dengan autoplay.
+  const [featuredIdx, setFeaturedIdx] = useState(0);
+  useEffect(() => { setFeaturedIdx(0); }, [videosRes.data]);
+  const featured = videos[featuredIdx] || videos[0];
+  const rest = videos.filter((_, i) => i !== featuredIdx);
   const embed = useMemo(() => {
     if (!playing) return null;
     const yt = youtubeId(playing.url);
@@ -122,30 +130,64 @@ export function Gallery() {
         )}
 
         <div id="video" className="mt-16 scroll-mt-24">
-          <h2 className="text-2xl font-bold text-navy">Galeri Video</h2>
-          <p className="mt-1.5 text-sm text-muted">Video kegiatan dan dokumentasi resmi sekolah. Klik kartu untuk memutar.</p>
+          <div className="flex flex-wrap items-end justify-between gap-3">
+            <div>
+              <h2 className="text-2xl font-bold text-navy">Galeri Video</h2>
+              <p className="mt-1.5 text-sm text-muted">Video kegiatan dan dokumentasi resmi sekolah. Pilih daftar di kanan untuk menukar video utama; klik video utama untuk memutar penuh.</p>
+            </div>
+          </div>
           {videosRes.loading ? (
-            <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">{Array.from({ length: 3 }).map((_, i) => <Skeleton key={i} className="h-56 rounded-3xl" />)}</div>
+            <div className="mt-5 grid gap-5 lg:grid-cols-[1.55fr_1fr]">
+              <Skeleton className="h-[420px] rounded-3xl" />
+              <div className="space-y-3">{Array.from({ length: 4 }).map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}</div>
+            </div>
           ) : videos.length === 0 ? (
             <EmptyState className="mt-5" icon="video" title="Belum ada video resmi" description="Galeri video akan tampil setelah sekolah menambahkan tautan video resmi melalui Admin → Galeri Video. Siaran langsung dapat dilihat di halaman Live Streaming." action={<LinkButton to="/informasi/live" size="sm" variant="outline">Live Streaming</LinkButton>} />
-          ) : (
-            <div className="stagger-cascade mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-              {videos.map((v: any) => (
-                <button key={v.id} type="button" onClick={() => setPlaying(v)} className="group overflow-hidden rounded-3xl border border-line bg-white text-left shadow-[var(--shadow-card)] transition-all hover:-translate-y-1 hover:shadow-[var(--shadow-lift)]">
-                  <div className="relative flex h-44 items-center justify-center bg-gradient-to-br from-navy to-royal">
-                    <VideoThumb key={`${v.id}:${v.url || ''}`} v={v} />
-                    <span className="relative flex h-14 w-14 items-center justify-center rounded-full bg-white/90 text-navy shadow-lg transition-transform group-hover:scale-110"><Icon name="play" className="h-7 w-7" /></span>
-                    {v.duration && <span className="absolute bottom-2 right-2 rounded-md bg-navy-deep/80 px-2 py-0.5 text-[11px] font-semibold text-white">{v.duration}</span>}
-                  </div>
-                  <div className="p-4">
-                    <Badge tone="blue">{v.category || v.platform || 'Video'}</Badge>
-                    <h3 className="mt-2 line-clamp-2 text-[15.5px] font-bold leading-snug text-navy group-hover:text-academic">{v.title}</h3>
-                    {v.description && <p className="mt-1 line-clamp-2 text-[13px] text-slate-600">{v.description}</p>}
-                  </div>
-                </button>
-              ))}
+          ) : featured ? (
+            <div className="mt-5 grid gap-5 lg:grid-cols-[1.55fr_1fr] lg:items-start">
+              {/* ===== VIDEO UTAMA ===== */}
+              <button type="button" onClick={() => setPlaying(featured)} className="group overflow-hidden rounded-3xl border border-line bg-white text-left shadow-[var(--shadow-card)] transition-all hover:shadow-[var(--shadow-lift)]">
+                <div className="relative aspect-video w-full bg-gradient-to-br from-navy to-royal">
+                  <VideoThumb key={`feat-${featured.id}:${featured.url || ''}`} v={featured} />
+                  <span className="absolute inset-0 bg-gradient-to-t from-navy-deep/70 via-navy-deep/5 to-transparent" aria-hidden="true" />
+                  <span className="absolute inset-0 flex items-center justify-center">
+                    <span className="flex h-16 w-16 items-center justify-center rounded-full bg-white/95 text-navy shadow-[0_14px_34px_-12px_rgba(10,32,56,0.6)] transition-transform duration-300 group-hover:scale-110">
+                      <Icon name="play" className="h-8 w-8" />
+                    </span>
+                  </span>
+                  {featured.duration && <span className="absolute right-3 top-3 rounded-md bg-navy-deep/80 px-2 py-0.5 text-[11px] font-semibold text-white">{featured.duration}</span>}
+                  {featured.category && <span className="absolute left-3 top-3"><Badge tone="gold">{featured.category}</Badge></span>}
+                </div>
+                <div className="p-5">
+                  <h3 className="line-clamp-2 text-[18px] font-bold leading-snug text-navy group-hover:text-academic">{featured.title}</h3>
+                  {featured.description && <p className="mt-1.5 line-clamp-2 text-[13.5px] leading-relaxed text-slate-600">{featured.description}</p>}
+                  <span className="mt-3 inline-flex items-center gap-1.5 text-[13px] font-semibold text-academic">Putar video <Icon name="play" className="h-4 w-4" /></span>
+                </div>
+              </button>
+
+              {/* ===== DERETAN VIDEO DI KANAN ===== */}
+              <div className="no-scrollbar flex max-h-[520px] flex-col gap-3 overflow-y-auto pr-0.5">
+                {rest.map((v) => {
+                  const idx = videos.indexOf(v);
+                  return (
+                    <button key={v.id} type="button" onClick={() => { setFeaturedIdx(idx); }} className="group flex shrink-0 items-center gap-3 rounded-2xl border border-line bg-white p-2.5 text-left shadow-[var(--shadow-card)] transition-all hover:-translate-y-0.5 hover:border-academic/40 hover:shadow-[var(--shadow-lift)]">
+                      <div className="relative h-[68px] w-[118px] shrink-0 overflow-hidden rounded-xl bg-gradient-to-br from-navy to-royal">
+                        <VideoThumb key={`side-${v.id}:${v.url || ''}`} v={v} />
+                        <span className="absolute inset-0 flex items-center justify-center bg-navy-deep/25">
+                          <span className="flex h-8 w-8 items-center justify-center rounded-full bg-white/90 text-navy transition-transform group-hover:scale-110"><Icon name="play" className="h-4 w-4" /></span>
+                        </span>
+                        {v.duration && <span className="absolute bottom-1 right-1 rounded bg-navy-deep/80 px-1.5 py-0.5 text-[10px] font-semibold text-white">{v.duration}</span>}
+                      </div>
+                      <div className="min-w-0 flex-1">
+                        <Badge tone="blue">{v.category || v.platform || 'Video'}</Badge>
+                        <p className="mt-1.5 line-clamp-2 text-[13.5px] font-bold leading-snug text-navy group-hover:text-academic">{v.title}</p>
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          )}
+          ) : null}
         </div>
       </section>
 
