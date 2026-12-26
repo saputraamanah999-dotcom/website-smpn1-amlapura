@@ -20,7 +20,7 @@ export default function MobileOrbitDock({ user, portalTarget, onOpenMenu }: { us
   const [pos, setPos] = useState<{ x: number; y: number } | null>(null);
   const [dragging, setDragging] = useState(false);
   const bubble = useRef<HTMLDivElement>(null);
-  const dragState = useRef({ startX: 0, startY: 0, origX: 0, origY: 0, moved: false, active: false });
+  const dragState = useRef({ startX: 0, startY: 0, origX: 0, origY: 0, moved: false, active: false, startedInMenu: false });
   const location = useLocation();
 
   // Tutup orbit saat pindah halaman.
@@ -59,9 +59,20 @@ export default function MobileOrbitDock({ user, portalTarget, onOpenMenu }: { us
   const onPointerDown = (e: React.PointerEvent) => {
     const el = bubble.current;
     if (!el) return;
+    const t = e.target as HTMLElement;
+    // Menekan item menu (Home/Berita/Mading/Portal/Menu) harus menjadi klik
+    // biasa. Sebelumnya setPointerCapture pada nav menangkap semua pointer
+    // events sehingga klik item TIDAK PERNAH terjadi — inilah sebab menu
+    // tools terasa "tidak berfungsi". Jika tekanan mulai di dalam menu,
+    // jangan ikutkan logika drag sama sekali.
+    if (open && t.closest('[data-dock-menu]')) {
+      dragState.current.startedInMenu = true;
+      return;
+    }
+    dragState.current.startedInMenu = false;
     const rect = el.getBoundingClientRect();
     const start = pos || { x: rect.left, y: rect.top };
-    dragState.current = { startX: e.clientX, startY: e.clientY, origX: start.x, origY: start.y, moved: false, active: true };
+    dragState.current = { startX: e.clientX, startY: e.clientY, origX: start.x, origY: start.y, moved: false, active: true, startedInMenu: false };
     (e.target as HTMLElement).setPointerCapture?.(e.pointerId);
     el.setPointerCapture?.(e.pointerId);
   };
@@ -87,9 +98,13 @@ export default function MobileOrbitDock({ user, portalTarget, onOpenMenu }: { us
         if (p) { try { localStorage.setItem('smpn1_dock_pos', JSON.stringify(p)); } catch { /* abaikan */ } }
         return p;
       });
+    } else if (!st.startedInMenu) {
+      // Tekan-tahan tanpa geser pada bola utama → buka/tutup orbit.
+      // Tekanan yang dimulai di dalam menu dibiarkan sebagai klik biasa.
+      setDragging(false);
+      setOpen((v) => !v);
     } else {
       setDragging(false);
-      setOpen((v) => !v); // ditekan tanpa geser → buka/tutup orbit
     }
   };
 
@@ -124,6 +139,7 @@ export default function MobileOrbitDock({ user, portalTarget, onOpenMenu }: { us
     >
       {/* Menu orbit */}
       <div
+        data-dock-menu
         className={cn(
           'absolute bottom-12 left-1/2 -translate-x-1/2 transition-all duration-300 ease-[cubic-bezier(0.22,1,0.36,1)]',
           open ? 'pointer-events-auto scale-100 opacity-100' : 'pointer-events-none scale-75 opacity-0'

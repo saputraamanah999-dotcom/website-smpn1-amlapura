@@ -104,7 +104,7 @@ export default function BootScreen() {
             animate={reduceMotion ? undefined : { opacity: 1, y: 0, scale: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
-            className="mt-3 flex items-end gap-3"
+            className="boot-kid mt-3 flex items-end gap-3"
           >
             <SchoolKid mode="greet" className="w-20 shrink-0" />
             <motion.span

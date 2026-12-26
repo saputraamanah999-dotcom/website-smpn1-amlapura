@@ -223,6 +223,36 @@
 .dark .prose-school h2, .dark .prose-school h3, .dark .prose-school strong { color: #EAF2FB; }
 .dark .prose-school blockquote { background: #16294A; color: #C7D5E6; }
 .dark .prose-school th { background: #172B4A; color: #EAF2FB; }
+.dark .prose-school td { border-color: #1F3A57; }
+.dark .prose-school a { color: #8FC7F5; }
+.dark .prose-school code { background: #16294A; color: #EAF2FB; }
+.dark .prose-school hr { border-color: #1F3A57; }
+
+/* ---- Pembenahan kontras tema gelap (lanjutan) ----
+   Kelas-kelas berikut belum tercakup override di atas sehingga teks jadi
+   gelap di atas kartu gelap / petunjuk input tak terbaca saat mode gelap. */
+.dark .text-danger { color: #F58B85; }
+.dark .text-success { color: #6EDBA2; }
+.dark .text-warning { color: #F5BC55; }
+.dark .text-slate-200, .dark .text-slate-300 { color: #B9C9DC; }
+.dark .text-ink\/70, .dark .text-navy\/70 { color: #C3D2E2; }
+.dark .bg-slate-100, .dark .bg-slate-200 { background-color: #16294A; }
+.dark .bg-slate-300 { background-color: #22405F; }
+.dark .bg-white\/95 { background-color: rgba(18, 32, 58, 0.95); }
+.dark .bg-white\/60, .dark .bg-white\/50, .dark .bg-white\/40, .dark .bg-white\/30 { background-color: rgba(23, 43, 74, 0.55); }
+.dark .hover\:bg-white:hover { background-color: rgba(23, 43, 74, 0.6); }
+.dark input::placeholder, .dark textarea::placeholder { color: #7E93AB; opacity: 1; }
+.dark input:disabled, .dark textarea:disabled, .dark select:disabled { background-color: #0F2138; color: #8FA3BC; }
+.dark .placeholder\:text-slate-400::placeholder { color: #7E93AB; opacity: 1; }
+.dark .disabled\:bg-slate-50:disabled { background-color: #0F2138; }
+.dark .disabled\:text-slate-500:disabled { color: #8FA3BC; }
+/* Elemen turunan yang beku di gelap: kbd, tabel admin, dan pemisah baris */
+.dark kbd { background-color: #16294A; border-color: #22405F; color: #DCE9F7; }
+.dark table { border-color: #1F3A57; }
+.dark th { color: #EAF2FB; }
+.dark td { color: #DCE9F7; }
+.dark .divide-line > :not([hidden]) ~ :not([hidden]) { border-color: #1F3A57; }
+.dark .ring-white\/70 { --tw-ring-color: rgba(11, 27, 46, 0.7); }
 .dark .skeleton { background: #1A2C4A; }
 .dark .section-divider-line { background: linear-gradient(90deg, transparent, rgba(201, 162, 75, 0.5), rgba(201, 162, 75, 0.6)); }
 
@@ -439,6 +469,31 @@ button:active:not(:disabled) { transform: scale(.96); }
   .boot-logo { clip-path: none; transform: none; opacity: 1; }
   .boot-bar span { transition: none; }
   .boot-screen { transition: none; }
+}
+
+/* RESPONSIF LAYAR BOOT (diperbaiki): di ponsel/layar pendek seluruh susunan
+   (logo + nama + karakter sapa + gelembung + persen + bar + petunjuk) dikecilkan
+   agar muat penuh tanpa terpotong — dulu kontennya melebihi tinggi viewport dan
+   elemen tengah "tidak mau muat". */
+@media (max-width: 640px), (max-height: 760px) {
+  .boot-screen { gap: 0.15rem; padding: 0.75rem; }
+  .boot-glow { width: 260px; height: 260px; }
+  .boot-mark { width: 72px; height: 72px; margin-bottom: 0.25rem; }
+  .boot-logo { width: 48px; height: 48px; border-radius: 14px; }
+  .boot-name { margin-top: 0.45rem; font-size: clamp(1rem, 4.6vw, 1.2rem); }
+  .boot-name::after { height: 2.5px; bottom: -5px; }
+  .boot-tagline { font-size: 0.58rem; letter-spacing: 0.18em; }
+  .boot-kid { zoom: 0.72; margin-top: 0.35rem !important; gap: 0.5rem; }
+  .boot-kid .mb-5 { margin-bottom: 1rem !important; }
+  .boot-bar { width: 150px; margin-top: 0.6rem; }
+  .boot-pct { margin-top: 0.5rem; font-size: 0.92rem; }
+  .boot-hint { margin-top: 0.3rem; font-size: 0.66rem; }
+}
+/* Layar sangat pendek (ponsel landscape / kecil): susunan lebih rapat lagi. */
+@media (max-height: 560px) {
+  .boot-kid { display: none; }
+  .boot-mark { width: 56px; height: 56px; }
+  .boot-logo { width: 38px; height: 38px; }
 }
 
 /* ---------------------------------------------------------------------------
