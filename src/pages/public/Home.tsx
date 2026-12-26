@@ -555,13 +555,15 @@ export default function Home() {
       )}
 
       {/* 6b. BLOK AJAKAN "BINGUNG MEMILIH SEKOLAH?" — referensi SMP Nasional Denpasar.
-             Judul, deskripsi, foto, dan tombol diatur admin (Pengaturan → Beranda). */}
+             Judul, deskripsi, foto, dan tombol diatur admin (Pengaturan → Beranda).
+             Foto kini TAMPIL JUGA DI PONSEL (dulu hidden — pengunjung mobile tidak
+             melihat apa pun di blok ini). */}
       {ctaBlokOn && (
         <section className="container-school py-8 sm:py-10" aria-label="Ajakan memilih sekolah" data-reveal>
           <div className="relative grid overflow-hidden rounded-[2rem] bg-navy-deep shadow-[var(--shadow-lift)] lg:grid-cols-[0.9fr_1.1fr]">
             <div className="absolute inset-0 bg-[radial-gradient(700px_340px_at_85%_20%,rgba(232,185,35,0.22),transparent_60%),linear-gradient(118deg,#0A2038_0%,#12355B_100%)]" aria-hidden="true" />
             <div className="hero-pattern absolute inset-0" style={{ opacity: ornamentOpacity }} aria-hidden="true" />
-            <div className="relative hidden items-center justify-center p-6 lg:flex">
+            <div className="relative flex items-center justify-center p-5 sm:p-8 lg:p-6">
               {ctaBlokFoto ? (
                 <img src={ctaBlokFoto} alt="Kegiatan siswa SMP Negeri 1 Amlapura" className="aspect-[4/3] w-full max-w-md rounded-[1.5rem] object-cover shadow-2xl" loading="lazy" />
               ) : (
