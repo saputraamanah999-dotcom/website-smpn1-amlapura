@@ -535,7 +535,7 @@ export const RESOURCE_CONFIGS: Record<string, ResourceConfig> = {
     description: 'Gunakan halaman Sirkulasi Perpustakaan untuk mencatat peminjaman dan pengembalian.',
     columns: [{ key: 'borrower_name', label: 'Peminjam', render: (r) => <span className="font-semibold text-navy">{r.borrower_name}</span> }, { key: 'book_id', label: 'Buku', render: (r) => r.books?.title || `#${r.book_id}` }, { key: 'borrowed_at', label: 'Dipinjam', render: (r) => fmtDateShort(r.borrowed_at) }, { key: 'due_at', label: 'Jatuh tempo', render: (r) => fmtDateShort(r.due_at) }, { key: 'status', label: 'Status', render: (r) => <StatusBadge status={r.status} /> }],
     filters: [{ key: 'status', label: 'Status', options: STATUS_OPTS(['borrowed', 'returned', 'overdue']) }],
-    fields: [{ name: 'status', label: 'Status', type: 'select', options: STATUS_OPTS(['borrowed', 'returned', 'overdue']) }, { name: 'due_at', label: 'Jatuh tempo', type: 'datetime' }, { name: 'notes', label: 'Catatan', type: 'textarea', rows: 3 }],
+    fields: [{ name: 'status', label: 'Status', type: 'select', options: STATUS_OPTS(['borrowed', 'returned', 'overdue']) }, { name: 'due_at', label: 'Jatuh tempo', type: 'datetime' }, { name: 'notes', label: 'Catatan', type: 'textarea', rows: 3, placeholder: 'Contoh: dipinjamkan untuk lomba, sudah diingatkan via WA' }],
   },
   reservations: {
     resource: 'reservations', title: 'Pengajuan Peminjaman', icon: 'book-user', perm: 'library.manage', statusField: 'status', statuses: ['pending', 'ready', 'fulfilled', 'cancelled', 'rejected', 'returned'], canCreate: false,
@@ -567,8 +567,8 @@ export const RESOURCE_CONFIGS: Record<string, ResourceConfig> = {
     resource: 'incoming_letters', title: 'Surat Masuk', icon: 'inbox', perm: 'operations.manage',
     columns: [{ key: 'letter_no', label: 'Nomor' }, { key: 'received_date', label: 'Tanggal' }, { key: 'sender', label: 'Pengirim' }, { key: 'subject', label: 'Perihal', render: (r) => <span className="font-semibold text-navy">{r.subject}</span> }, { key: 'status', label: 'Status', render: (r) => <StatusBadge status={r.status} /> }],
     fields: [
-      { name: 'letter_no', label: 'Nomor surat', type: 'text' }, { name: 'received_date', label: 'Tanggal diterima', type: 'date' }, { name: 'sender', label: 'Pengirim', type: 'text' },
-      { name: 'subject', label: 'Perihal', type: 'text', required: true }, { name: 'category', label: 'Kategori', type: 'text' }, { name: 'disposition', label: 'Disposisi', type: 'textarea', rows: 3 },
+      { name: 'letter_no', label: 'Nomor surat', type: 'text', placeholder: '421.3/…/2026' }, { name: 'received_date', label: 'Tanggal diterima', type: 'date' }, { name: 'sender', label: 'Pengirim', type: 'text', placeholder: 'Contoh: Dinas Pendidikan Kab. Karangasem' },
+      { name: 'subject', label: 'Perihal', type: 'text', required: true, placeholder: 'Contoh: Undangan sosialisasi SPMB' }, { name: 'category', label: 'Kategori', type: 'text', placeholder: 'Undangan / Surat Dinas / Edaran' }, { name: 'disposition', label: 'Disposisi', type: 'textarea', rows: 3, placeholder: 'Contoh: Diteruskan ke wakasek kurikulum untuk ditindaklanjuti' },
       { name: 'file_url', label: 'Berkas', type: 'file', folder: 'dokumen' }, { name: 'status', label: 'Status', type: 'select', options: ['received', 'in_progress', 'resolved', 'archived'].map((v) => ({ value: v, label: statusLabel(v) })) },
     ],
   },
@@ -576,8 +576,8 @@ export const RESOURCE_CONFIGS: Record<string, ResourceConfig> = {
     resource: 'outgoing_letters', title: 'Surat Keluar', icon: 'send', perm: 'operations.manage',
     columns: [{ key: 'letter_no', label: 'Nomor' }, { key: 'date', label: 'Tanggal' }, { key: 'recipient', label: 'Tujuan' }, { key: 'subject', label: 'Perihal', render: (r) => <span className="font-semibold text-navy">{r.subject}</span> }, { key: 'status', label: 'Status', render: (r) => <StatusBadge status={r.status} /> }],
     fields: [
-      { name: 'letter_no', label: 'Nomor surat', type: 'text' }, { name: 'date', label: 'Tanggal', type: 'date' }, { name: 'recipient', label: 'Tujuan', type: 'text' },
-      { name: 'subject', label: 'Perihal', type: 'text', required: true }, { name: 'body', label: 'Isi surat (HTML)', type: 'html', rows: 8 }, { name: 'signer', label: 'Penandatangan', type: 'text' },
+      { name: 'letter_no', label: 'Nomor surat', type: 'text', placeholder: '800.2/…/2026' }, { name: 'date', label: 'Tanggal', type: 'date' }, { name: 'recipient', label: 'Tujuan', type: 'text', placeholder: 'Contoh: Kepala Dinas Pendidikan' },
+      { name: 'subject', label: 'Perihal', type: 'text', required: true, placeholder: 'Contoh: Laporan pelaksanaan asesmen' }, { name: 'body', label: 'Isi surat (HTML)', type: 'html', rows: 8 }, { name: 'signer', label: 'Penandatangan', type: 'text', placeholder: 'Contoh: Kepala SMP Negeri 1 Amlapura' },
       { name: 'file_url', label: 'Berkas PDF', type: 'file', folder: 'dokumen' }, { name: 'status', label: 'Status', type: 'select', options: ['draft', 'review', 'approved', 'published', 'archived'].map((v) => ({ value: v, label: statusLabel(v) })) },
     ],
   },
@@ -585,8 +585,8 @@ export const RESOURCE_CONFIGS: Record<string, ResourceConfig> = {
     resource: 'meetings', title: 'Rapat & Notulen', icon: 'users', perm: 'operations.manage',
     columns: [titleCell(), { key: 'date', label: 'Tanggal' }, { key: 'attendees', label: 'Peserta', render: (r) => <span className="line-clamp-1 text-slate-600">{r.attendees}</span> }],
     fields: [
-      { name: 'title', label: 'Judul rapat', type: 'text', required: true, span: 2 }, { name: 'date', label: 'Tanggal', type: 'date' }, { name: 'attendees', label: 'Peserta', type: 'text' },
-      { name: 'agenda', label: 'Agenda', type: 'textarea', rows: 3, span: 2 }, { name: 'minutes', label: 'Notulen', type: 'textarea', rows: 5, span: 2 },
+      { name: 'title', label: 'Judul rapat', type: 'text', required: true, span: 2, placeholder: 'Contoh: Rapat Dinas Persiapan Pekan Literasi' }, { name: 'date', label: 'Tanggal', type: 'date' }, { name: 'attendees', label: 'Peserta', type: 'text', placeholder: 'Contoh: Kepala sekolah, wakasek, wali kelas' },
+      { name: 'agenda', label: 'Agenda', type: 'textarea', rows: 3, span: 2, placeholder: 'Poin-poin yang dibahas…' }, { name: 'minutes', label: 'Notulen', type: 'textarea', rows: 5, span: 2, placeholder: 'Ringkasan jalannya rapat…' },
       { name: 'decisions', label: 'Keputusan', type: 'textarea', rows: 3, span: 2 }, { name: 'follow_up', label: 'Tindak lanjut', type: 'textarea', rows: 3, span: 2 },
       { name: 'file_url', label: 'Lampiran', type: 'file', folder: 'dokumen' },
     ],
@@ -595,9 +595,9 @@ export const RESOURCE_CONFIGS: Record<string, ResourceConfig> = {
     importable: true, resource: 'assets', title: 'Inventaris Aset', icon: 'database', perm: 'operations.manage',
     columns: [{ key: 'name', label: 'Aset', render: (r) => <span className="font-semibold text-navy">{r.name}</span> }, { key: 'code', label: 'Kode' }, { key: 'category', label: 'Kategori' }, { key: 'location', label: 'Lokasi' }, { key: 'condition', label: 'Kondisi' }],
     fields: [
-      { name: 'name', label: 'Nama aset', type: 'text', required: true }, { name: 'code', label: 'Kode inventaris', type: 'text' }, { name: 'category', label: 'Kategori', type: 'text' },
-      { name: 'location', label: 'Lokasi', type: 'text' }, { name: 'condition', label: 'Kondisi', type: 'select', options: ['Baik', 'Rusak Ringan', 'Rusak Berat'].map((v) => ({ value: v, label: v })) },
-      { name: 'acquired_date', label: 'Tanggal perolehan', type: 'date' }, { name: 'responsible_person', label: 'Penanggung jawab', type: 'text' }, { name: 'notes', label: 'Catatan', type: 'textarea', rows: 3 },
+      { name: 'name', label: 'Nama aset', type: 'text', required: true, placeholder: 'Contoh: Proyektor Epson EB-X51' }, { name: 'code', label: 'Kode inventaris', type: 'text', placeholder: 'Contoh: INV-2026-001' }, { name: 'category', label: 'Kategori', type: 'text', placeholder: 'Elektronik / Mebel / ATK' },
+      { name: 'location', label: 'Lokasi', type: 'text', placeholder: 'Contoh: Ruang kelas VII-A / Lab Komputer' }, { name: 'condition', label: 'Kondisi', type: 'select', options: ['Baik', 'Rusak Ringan', 'Rusak Berat'].map((v) => ({ value: v, label: v })) },
+      { name: 'acquired_date', label: 'Tanggal perolehan', type: 'date' }, { name: 'responsible_person', label: 'Penanggung jawab', type: 'text', placeholder: 'Nama penanggung jawab' }, { name: 'notes', label: 'Catatan', type: 'textarea', rows: 3, placeholder: 'Contoh: garansi hingga 2028, servo diperiksa berkala' },
     ],
   },
   facility_bookings: {
@@ -605,9 +605,9 @@ export const RESOURCE_CONFIGS: Record<string, ResourceConfig> = {
     columns: [{ key: 'facility_name', label: 'Fasilitas', render: (r) => <span className="font-semibold text-navy">{r.facility_name}</span> }, { key: 'requester', label: 'Pemohon' }, { key: 'start_at', label: 'Mulai', render: (r) => fmtDate(r.start_at, true) }, { key: 'status', label: 'Status', render: (r) => <StatusBadge status={r.status} /> }],
     filters: [{ key: 'status', label: 'Status', options: STATUS_OPTS(['pending', 'approved', 'rejected', 'cancelled']) }],
     fields: [
-      { name: 'facility_name', label: 'Fasilitas', type: 'text', required: true }, { name: 'requester', label: 'Pemohon', type: 'text', required: true }, { name: 'purpose', label: 'Keperluan', type: 'text' },
+      { name: 'facility_name', label: 'Fasilitas', type: 'text', required: true, placeholder: 'Contoh: Aula / Lapangan / Lab Komputer' }, { name: 'requester', label: 'Pemohon', type: 'text', required: true, placeholder: 'Nama guru / ekstrakurikuler / pihak luar' }, { name: 'purpose', label: 'Keperluan', type: 'text', placeholder: 'Contoh: Latihan paduan suara menjelang lomba' },
       { name: 'start_at', label: 'Mulai', type: 'datetime', required: true }, { name: 'end_at', label: 'Selesai', type: 'datetime', required: true },
-      { name: 'status', label: 'Status', type: 'select', options: STATUS_OPTS(['pending', 'approved', 'rejected', 'cancelled']) }, { name: 'notes', label: 'Catatan', type: 'textarea', rows: 3 },
+      { name: 'status', label: 'Status', type: 'select', options: STATUS_OPTS(['pending', 'approved', 'rejected', 'cancelled']) }, { name: 'notes', label: 'Catatan', type: 'textarea', rows: 3, placeholder: 'Contoh: disetujui, wajib mengembalikan fasilitas dalam kondisi bersih' },
     ],
   },
   student_points: {
@@ -618,10 +618,10 @@ export const RESOURCE_CONFIGS: Record<string, ResourceConfig> = {
     fields: [
       { name: 'student_id', label: 'Siswa', type: 'relation', optionsFrom: 'students', optionLabel: 'full_name', required: true },
       { name: 'type', label: 'Jenis', type: 'select', options: [{ value: 'prestasi', label: 'Prestasi' }, { value: 'pelanggaran', label: 'Pelanggaran' }] },
-      { name: 'title', label: 'Judul catatan', type: 'text', required: true },
+      { name: 'title', label: 'Judul catatan', type: 'text', required: true, placeholder: 'Contoh: Juara 1 Olimpiade Matematika tingkat kabupaten' },
       { name: 'points', label: 'Poin', type: 'number' },
       { name: 'date', label: 'Tanggal', type: 'date' },
-      { name: 'note', label: 'Catatan', type: 'textarea', rows: 2 },
+      { name: 'note', label: 'Catatan', type: 'textarea', rows: 2, placeholder: 'Detail tambahan pencapaian atau pelanggaran…' },
     ],
     emptyHint: 'Belum ada catatan poin. Tambahkan catatan prestasi atau pelanggaran siswa.',
   },
