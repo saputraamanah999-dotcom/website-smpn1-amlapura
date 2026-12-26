@@ -53,3 +53,47 @@ self.addEventListener('fetch', (event) => {
     );
   }
 });
+
+/* ===========================================================================
+   WEB PUSH — notifikasi browser (diperbarui 26 Des 2026)
+   Pesan dikirim server (web-push VAPID) saat ada kiriman publik baru untuk
+   staf, atau kabar personal (peminjaman buku, nilai tugas, pengajuan izin)
+   untuk warga sekolah. Format pesan JSON: { title, body, url }.
+=========================================================================== */
+self.addEventListener('push', (event) => {
+  let data = {};
+  try {
+    data = event.data ? event.data.json() : {};
+  } catch {
+    data = { title: 'SMP Negeri 1 Amlapura', body: event.data ? event.data.text() : '' };
+  }
+  const title = String(data.title || 'SMP Negeri 1 Amlapura').slice(0, 120);
+  const body = String(data.body || '').slice(0, 300);
+  const url = typeof data.url === 'string' && data.url.startsWith('/') ? data.url : '/';
+  event.waitUntil(
+    self.registration.showNotification(title, {
+      body,
+      icon: '/icon-192.png',
+      badge: '/icon-192.png',
+      tag: 'smpn1-' + url,
+      data: { url },
+    }).catch(() => {})
+  );
+});
+
+// Klik notifikasi → buka/fokus situs pada URL terkait.
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close();
+  const target = new URL(event.notification.data?.url || '/', self.location.origin).href;
+  event.waitUntil((async () => {
+    const all = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+    const hit = all.find((c) => c.url === target);
+    if (hit && 'focus' in hit) return hit.focus();
+    const any = all.find((c) => 'focus' in c);
+    if (any) {
+      try { any.postMessage({ type: 'navigate', url: target }); } catch { /* abaikan */ }
+      return any.focus();
+    }
+    return self.clients.openWindow(target);
+  })());
+});

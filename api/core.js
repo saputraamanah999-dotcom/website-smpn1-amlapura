@@ -7,11 +7,11 @@
 import {
   me, notifications, cases, reviews, search, sitemap,
   stats, osis, analytics, login, state, news_like,
-  admin_notifs, comments,
+  admin_notifs, comments, push,
 } from './_lib/handlers.js';
 import { guard, markFailure } from './_lib/guard.js';
 
-const OPS = { me, notifications, cases, reviews, search, sitemap, stats, osis, analytics, login, state, news_like, admin_notifs, comments };
+const OPS = { me, notifications, cases, reviews, search, sitemap, stats, osis, analytics, login, state, news_like, admin_notifs, comments, push };
 
 export default async function handler(req, res) {
   // Guard situs: rate limit per IP + blokir serangan + blokir manual admin.

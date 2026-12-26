@@ -5,6 +5,7 @@ import supabase from './_lib/db-client.js';
 import { getAuth, can, hasRole } from './_lib/auth.js';
 import { setCors, clean, sanitizeHtml, writeAudit, isSafeUrl, fail } from './_lib/http.js';
 import { guard } from './_lib/guard.js';
+import { sendPushToUsers } from './_lib/push.js';
 
 const ok = (data) => Promise.resolve({ data });
 const ATT_STATUS = ['hadir', 'izin', 'sakit', 'alpa', 'terlambat'];
@@ -293,6 +294,7 @@ export default async function handler(req, res) {
         const { data: st } = await supabase.from('students').select('user_id').eq('id', sub.student_id).maybeSingle();
         if (st?.user_id) {
           await supabase.from('notifications').insert({ user_id: st.user_id, title: 'Tugas telah dinilai', message: `${a.title}: nilai ${score}/${a.max_score || 100}.`, type: 'grade', link: '/portal' });
+          void sendPushToUsers([st.user_id], { title: 'Tugas telah dinilai', body: `${a.title}: nilai ${score}/${a.max_score || 100}.`, url: '/portal' });
         }
       }
       await writeAudit(supabase, ctx, 'submission.grade', 'submissions', id, { score });
@@ -357,6 +359,7 @@ export default async function handler(req, res) {
       await supabase.from('books').update({ available_copies: (book.available_copies || 1) - 1 }).eq('id', bookId);
       await supabase.from('reservations').update({ status: 'fulfilled' }).eq('book_id', bookId).eq('borrower_id', borrowerId).in('status', ['pending', 'ready']);
       await supabase.from('notifications').insert({ user_id: borrowerId, title: 'Peminjaman buku dicatat', message: `${book.title} — jatuh tempo ${due.toISOString().slice(0, 10)}.`, type: 'library', link: '/portal' });
+      void sendPushToUsers([borrowerId], { title: 'Peminjaman buku dicatat', body: `${book.title} — jatuh tempo ${due.toISOString().slice(0, 10)}.`, url: '/portal' });
       await writeAudit(supabase, ctx, 'loan.create', 'loans', data.id, { book_id: bookId, borrower_id: borrowerId });
       return res.status(201).json({ ok: true, data });
     }
@@ -378,6 +381,7 @@ export default async function handler(req, res) {
           await supabase.from('reservations').update({ status: 'ready', notes: 'Buku tersedia — silakan ambil di perpustakaan.' }).eq('id', nextRes[0].id);
           if (nextRes[0].borrower_id) {
             await supabase.from('notifications').insert({ user_id: nextRes[0].borrower_id, title: 'Reservasi buku siap diambil', message: `${book.title} telah tersedia di perpustakaan.`, type: 'library', link: '/portal' });
+            void sendPushToUsers([nextRes[0].borrower_id], { title: 'Reservasi buku siap diambil', body: `${book.title} telah tersedia di perpustakaan.`, url: '/portal' });
           }
         }
       }
@@ -433,6 +437,11 @@ export default async function handler(req, res) {
       if (st.user_id) await supabase.from('notifications').insert({ ...notif, user_id: st.user_id });
       const { data: guardians } = await supabase.from('guardian_students').select('guardian_user_id').eq('student_id', st.id).eq('is_verified', true);
       if (guardians?.length) await supabase.from('notifications').insert(guardians.map((g) => ({ ...notif, user_id: g.guardian_user_id })));
+      // Push ke browser siswa & wali terkait (fire & forget, gagal diabaikan).
+      try {
+        const pushIds = [st.user_id, ...(guardians || []).map((g) => g.guardian_user_id)].filter(Boolean);
+        void sendPushToUsers(pushIds, { title: notif.title, body: notif.message, url: '/portal' });
+      } catch { /* abaikan */ }
       await writeAudit(supabase, ctx, 'permission.review', 'permission_requests', id, { status });
       return res.status(200).json({ ok: true, data });
     }
@@ -503,6 +512,7 @@ export default async function handler(req, res) {
         if (!l.borrower_id) continue;
         const overdue = new Date(l.due_at) < now;
         await supabase.from('notifications').insert({ user_id: l.borrower_id, title: overdue ? 'Buku perpustakaan terlambat dikembalikan' : 'Pengingat jatuh tempo buku', message: `${l.books?.title || 'Buku'}: ${overdue ? 'sudah melewati' : 'akan jatuh tempo pada'} ${new Date(l.due_at).toISOString().slice(0, 10)}. Mohon kembalikan ke perpustakaan.`, type: 'library', link: '/portal' });
+        void sendPushToUsers([l.borrower_id], { title: overdue ? 'Buku perpustakaan terlambat dikembalikan' : 'Pengingat jatuh tempo buku', body: `${l.books?.title || 'Buku'} — mohon kembalikan ke perpustakaan.`, url: '/portal' });
         sent++;
       }
       await writeAudit(supabase, ctx, 'loan.remind', 'loans', null, { sent });

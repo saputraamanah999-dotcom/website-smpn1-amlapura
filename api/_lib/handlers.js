@@ -7,6 +7,7 @@ import { getAuth, can, ALL_ROLES } from './auth.js';
 import { setCors, clean, randomCode, writeAudit, fail, rateLimit, getIp, parseUA } from './http.js';
 import { guard, markFailure } from './guard.js';
 import { computeReviewStats } from './review-stats.js';
+import { pushPublicKey, sendPushToStaff, sendPushToUsers } from './push.js';
 
 /* ================= me ================= */
 export const me = async function handler(req, res) {
@@ -91,6 +92,8 @@ export const notifications = async function handler(req, res) {
         const rows = userIds.map((uid) => ({ user_id: uid, title, message, type: 'info', link }));
         const { error } = await supabase.from('notifications').insert(rows);
         if (error) throw error;
+        // Dorong juga ke browser (web push) — kencang, tanpa menunggu halaman buka.
+        try { await sendPushToUsers(userIds, { title, body: message, url: link || '/portal' }); } catch { /* abaikan */ }
         await writeAudit(supabase, ctx, 'notification.broadcast', 'notifications', null, { target, recipients: rows.length, title });
         return res.status(201).json({ ok: true, recipients: rows.length });
       }
@@ -351,6 +354,20 @@ export const admin_notifs = async function handler(req, res) {
         if (error) return fail(res, 500, error.message);
         return res.status(200).json({ ok: true });
       }
+      // Tandai SEMUA notifikasi dengan tautan fitur tertentu sudah dicek.
+      // Dipanggil otomatis saat admin membuka halaman fiturnya, sehingga badge
+      // "1" di samping menu hilang setelah halaman itu dibuka.
+      if (action === 'check-link') {
+        const link = clean(req.body.link, 200);
+        if (!link) return fail(res, 400, 'Link wajib disertakan.');
+        const { error } = await supabase
+          .from('admin_notifications')
+          .update({ is_checked: true, checked_at: new Date().toISOString() })
+          .eq('is_checked', false)
+          .ilike('link', `${link}%`);
+        if (error) return fail(res, 500, error.message);
+        return res.status(200).json({ ok: true });
+      }
       return fail(res, 400, 'Aksi tidak dikenal.');
     }
     return fail(res, 405, 'Metode tidak diizinkan.');
@@ -458,7 +475,7 @@ export const comments = async function handler(req, res) {
         if (String(error.message).includes('does not exist')) return fail(res, 503, 'Fitur komentar belum aktif. Jalankan migrasi v11 di Supabase.');
         throw error;
       }
-      await notifyAdminsSafe('comment', `Komentar berita baru dari ${name}`, message.slice(0, 120), `/admin/cms/news`);
+      await notifyAdminsSafe('comment', `Komentar berita baru dari ${name}`, message.slice(0, 120), `/admin/cms/comments`);
       return res.status(201).json({ ok: true, moderation: 'pending' });
     }
 
@@ -469,14 +486,65 @@ export const comments = async function handler(req, res) {
   }
 };
 
-/** Versi toleran utk modul lain di file ini: gagal = diabaikan. */
+/** Versi toleran utk modul lain di file ini: gagal = diabaikan.
+ *  Setiap kiriman publik baru juga didorong ke browser staf (web push). */
 async function notifyAdminsSafe(kind, title, detail, link) {
   try {
     await supabase.from('admin_notifications').insert({ kind: clean(kind, 40), title: clean(title, 200), detail: clean(detail, 500), link: clean(link, 200), is_checked: false });
+    void sendPushToStaff({ title: clean(title, 120), body: clean(detail, 200), url: clean(link, 200) || '/admin' });
   } catch (e) {
     console.error('notifyAdminsSafe failed (abaikan):', e?.message);
   }
 }
+
+/* ================= push — Web Push (VAPID) browser =================
+// GET  : kunci publik VAPID untuk langganan browser (tanpa login).
+// POST : { action:'subscribe', endpoint, keys:{p256dh,auth} } → simpan
+//        langganan; { action:'unsubscribe', endpoint } → hapus.
+*/
+export const push = async function handler(req, res) {
+  setCors(res);
+  if (req.method === 'OPTIONS') return res.status(204).end();
+  try {
+    if (req.method === 'GET') {
+      const key = await pushPublicKey();
+      if (!key) return res.status(200).json({ available: false });
+      return res.status(200).json({ available: true, key });
+    }
+    if (req.method === 'POST') {
+      const action = req.body?.action;
+      const endpoint = clean(req.body?.endpoint, 500);
+      if (!/^https:\/\//.test(endpoint || '')) return fail(res, 400, 'Endpoint langganan tidak valid.');
+      if (action === 'subscribe') {
+        const keys = req.body?.keys || {};
+        const p256dh = clean(keys.p256dh, 200);
+        const auth = clean(keys.auth, 100);
+        if (!p256dh || !auth) return fail(res, 400, 'Kunci langganan tidak lengkap.');
+        const ctx = await getAuth(req);
+        const isStaff = !!ctx?.isStaff;
+        // Hapus langganan lama dengan endpoint yang sama lalu simpan yang baru.
+        await supabase.from('push_subscriptions').delete().eq('endpoint', endpoint);
+        const { error } = await supabase.from('push_subscriptions').insert({
+          endpoint, p256dh, auth, user_id: ctx?.user?.id || null, is_staff: isStaff,
+        });
+        if (error) {
+          if (String(error.message).includes('does not exist')) return res.status(200).json({ ok: false, available: false });
+          throw error;
+        }
+        return res.status(201).json({ ok: true });
+      }
+      if (action === 'unsubscribe') {
+        await supabase.from('push_subscriptions').delete().eq('endpoint', endpoint);
+        return res.status(200).json({ ok: true });
+      }
+      return fail(res, 400, 'Aksi tidak dikenal.');
+    }
+    return fail(res, 405, 'Metode tidak diizinkan.');
+  } catch (err) {
+    console.error('push API:', err);
+    return fail(res, 500, 'Terjadi kesalahan pada server.');
+  }
+};
 
 /* ================= search ================= */
 export const search = async function handler(req, res) {

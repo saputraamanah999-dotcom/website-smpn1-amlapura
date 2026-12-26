@@ -4,6 +4,7 @@
 import supabase from './_lib/db-client.js';
 import { setCors, clean, sanitizeHtml, getIp, rateLimit, randomCode, slugify, fail } from './_lib/http.js';
 import { guard } from './_lib/guard.js';
+import { sendPushToStaff } from './_lib/push.js';
 
 const YEAR = new Date().getFullYear();
 
@@ -22,6 +23,8 @@ async function notifyAdmins(kind, title, detail, link) {
       link: clean(link, 200),
       is_checked: false,
     });
+    // Dorong juga ke browser staf yang mengizinkan notifikasi (web push).
+    void sendPushToStaff({ title: clean(title, 120), body: clean(detail, 200), url: clean(link, 200) || '/admin' });
   } catch (e) {
     // Tabel belum ada (migrasi v11 belum dijalankan) atau DB sibuk —
     // jangan gagalkan kiriman pengguna karena notifikasi.

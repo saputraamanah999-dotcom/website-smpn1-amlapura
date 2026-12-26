@@ -7,6 +7,7 @@ import { useDebounced, useFetch } from '../lib/hooks';
 import Icon from './Icon';
 import AnnouncementCenter from './AnnouncementCenter';
 import MobileOrbitDock from './MobileOrbitDock';
+import NotifBell from './NotifBell';
 import SiteLogo from './SiteLogo';
 import ContentProtection from './ContentProtection';
 import SocialLinks from './SocialLinks';
@@ -183,6 +184,10 @@ export default function PublicLayout() {
           <SocialLinks className="hidden 2xl:flex" />
 
           <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-1.5 xl:ml-2">
+            {/* LONCENG di beranda (semua perangkat, semua pengguna): kabar
+                personal (nilai, peminjaman buku, izin) utk yang login + kartu
+                "Izinkan Notifikasi" untuk semua orang. */}
+            <NotifBell variant="public" />
             <button type="button" onClick={() => setSearchOpen(true)} aria-label="Cari di situs" className="flex h-11 w-11 items-center justify-center rounded-xl text-slate-600 transition-colors hover:bg-softblue hover:text-navy">
               <Icon name="search" className="h-[18px] w-[18px]" />
             </button>

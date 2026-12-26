@@ -1,9 +1,8 @@
-import { Suspense, useEffect, useMemo, useState } from 'react';
+import { Suspense, useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../contexts/AuthContext';
 import { useSite } from '../contexts/SiteContext';
-import { get, post } from '../lib/api';
-import { timeAgo } from '../lib/format';
+import NotifBell from './NotifBell';
 import Icon from './Icon';
 import SiteLogo from './SiteLogo';
 import AdminTour from './AdminTour';
@@ -101,14 +100,11 @@ export default function AdminLayout() {
   const [drawer, setDrawer] = useState(false);
   const [cmd, setCmd] = useState(false);
   const [cmdQ, setCmdQ] = useState('');
-  const [notifOpen, setNotifOpen] = useState(false);
-  const [notifs, setNotifs] = useState<any[]>([]);
   const [profileOpen, setProfileOpen] = useState(false);
-  // Lonceng notifikasi kiriman publik (tabel admin_notifications, migrasi v11).
-  const [adminAvail, setAdminAvail] = useState<boolean | null>(null);
-  const [adminNotifs, setAdminNotifs] = useState<any[]>([]);
-  const [adminUnread, setAdminUnread] = useState(0);
-  const [adminOpen, setAdminOpen] = useState(false);
+  // Lonceng notifikasi (kiriman publik + kabar personal) kini satu komponen
+  // NotifBell: realtime websocket + push browser + badge.
+  const [adminFlagList, setAdminFlagList] = useState<any[]>([]);
+  const handleAdminUpdate = useCallback((list: any[]) => setAdminFlagList(list || []), []);
 
   const visibleNav = useMemo(
     () => ADMIN_NAV.map((g) => ({ ...g, items: g.items.filter((i) => can(i.perm)) })).filter((g) => g.items.length),
@@ -120,27 +116,19 @@ export default function AdminLayout() {
 
   useEffect(() => {
     setDrawer(false);
-    setNotifOpen(false);
     setProfileOpen(false);
-    setAdminOpen(false);
   }, [location.pathname]);
 
-  // Close notification/profile panels when tapping or clicking outside of them.
+  // Close the profile panel when tapping or clicking outside of it.
   useEffect(() => {
-    if (!notifOpen && !profileOpen && !adminOpen) return;
+    if (!profileOpen) return;
     const onDown = (e: PointerEvent) => {
       const el = e.target as HTMLElement | null;
       if (el && el.closest('[data-admin-popover]')) return;
-      setNotifOpen(false);
       setProfileOpen(false);
-      setAdminOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setNotifOpen(false);
-        setProfileOpen(false);
-        setAdminOpen(false);
-      }
+      if (e.key === 'Escape') setProfileOpen(false);
     };
     document.addEventListener('pointerdown', onDown);
     document.addEventListener('keydown', onKey);
@@ -148,85 +136,23 @@ export default function AdminLayout() {
       document.removeEventListener('pointerdown', onDown);
       document.removeEventListener('keydown', onKey);
     };
-  }, [notifOpen, profileOpen, adminOpen]);
+  }, [profileOpen]);
 
-  const loadNotifs = async () => {
-    try {
-      const res = await get<any>('/api/notifications');
-      setNotifs(res.data || []);
-    } catch {
-      /* ignore */
+  // BADGE per fitur di sidebar: jumlah kiriman publik yang belum dicek per
+  // tautan fitur (pengaduan, SPMB, reservasi, komentar, pesan, dsb.).
+  // Angka hilang otomatis setelah halaman fiturnya dibuka — NotifBell
+  // memanggil op=admin_notifs action=check-link saat route berubah.
+  const navBadges = useMemo(() => {
+    const map = new Map<string, number>();
+    for (const n of adminFlagList) {
+      if (n.is_checked) continue;
+      const link = String(n.link || '').replace(/\/$/, '');
+      if (!link.startsWith('/admin')) continue;
+      map.set(link, (map.get(link) || 0) + 1);
     }
-  };
-
-  useEffect(() => {
-    if (me) void loadNotifs();
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [me?.user?.id]);
-
-  // Notifikasi kiriman publik utk staf (op=admin_notifs): polling 15 detik +
-  // refresh setiap kali route admin berubah. Bila tabel belum dibuat
-  // (available=false) lonceng tidak dirender sama sekali.
-  const loadAdminNotifs = async () => {
-    try {
-      const res = await get<any>('/api/core?op=admin_notifs');
-      if (res && res.available === false) {
-        setAdminAvail(false);
-        return;
-      }
-      setAdminAvail(true);
-      setAdminNotifs(Array.isArray(res?.data) ? res.data : []);
-      setAdminUnread(Number(res?.unread) || 0);
-    } catch {
-      /* diamkan — polling berikutnya akan mencoba lagi */
-    }
-  };
-
-  useEffect(() => {
-    if (!me) return;
-    // eslint-disable-next-line react-hooks/set-state-in-effect
-    void loadAdminNotifs();
-    const timer = setInterval(() => void loadAdminNotifs(), 15000);
-    return () => clearInterval(timer);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [me?.user?.id, location.pathname]);
-
-  const checkAdminNotif = async (n: any) => {
-    setAdminOpen(false);
-    if (!n.is_checked) {
-      setAdminNotifs((list) => list.map((x) => (x.id === n.id ? { ...x, is_checked: true } : x)));
-      setAdminUnread((u) => Math.max(0, u - 1));
-      try {
-        await post('/api/core?op=admin_notifs', { action: 'check', id: n.id });
-      } catch {
-        /* diamkan */
-      }
-    }
-    if (n.link) navigate(n.link);
-  };
-
-  const checkAllAdminNotifs = async () => {
-    try {
-      await post('/api/core?op=admin_notifs', { action: 'check-all' });
-      setAdminNotifs((list) => list.map((x) => ({ ...x, is_checked: true })));
-      setAdminUnread(0);
-      toast.success('Semua notifikasi ditandai sudah dicek.');
-    } catch (e: any) {
-      toast.error(e?.message || 'Gagal memperbarui notifikasi.');
-    }
-  };
-
-  const unread = notifs.filter((n) => !n.is_read).length;
-
-  const markAll = async () => {
-    try {
-      await post('/api/notifications', { action: 'read-all' });
-      setNotifs((n) => n.map((x) => ({ ...x, is_read: true })));
-      toast.success('Semua notifikasi ditandai terbaca.');
-    } catch (e: any) {
-      toast.error(e?.message || 'Gagal memperbarui notifikasi.');
-    }
-  };
+    return map;
+  }, [adminFlagList]);
+  const badgeFor = (to: string) => navBadges.get(to.replace(/\/$/, '')) || 0;
 
   const cmdResults = flatNav.filter((i) => i.label.toLowerCase().includes(cmdQ.toLowerCase()));
 
@@ -281,18 +207,28 @@ export default function AdminLayout() {
           <div key={g.title} className="mb-5">
             <p className="mb-1.5 px-3 text-[10px] font-bold uppercase tracking-[0.16em] text-white/40">{g.title}</p>
             <ul className="space-y-0.5">
-              {g.items.map((i) => (
-                <li key={i.to}>
-                  <NavLink to={i.to} end={i.end} className={({ isActive }) => cn('flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium transition-colors', isActive ? 'bg-white/12 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)]' : 'text-white/65 hover:bg-white/8 hover:text-white')}>
-                    {({ isActive }) => (
-                      <>
-                        <Icon name={i.icon} className={cn('h-4 w-4 shrink-0', isActive ? 'text-gold' : 'text-white/45')} />
-                        <span className="truncate">{i.label}</span>
-                      </>
-                    )}
-                  </NavLink>
-                </li>
-              ))}
+              {g.items.map((i) => {
+                const b = badgeFor(i.to);
+                return (
+                  <li key={i.to}>
+                    <NavLink to={i.to} end={i.end} className={({ isActive }) => cn('flex items-center gap-2.5 rounded-xl px-3 py-2 text-[13px] font-medium transition-colors', isActive ? 'bg-white/12 text-white shadow-[inset_0_0_0_1px_rgba(255,255,255,0.12)]' : 'text-white/65 hover:bg-white/8 hover:text-white')}>
+                      {({ isActive }) => (
+                        <>
+                          <Icon name={i.icon} className={cn('h-4 w-4 shrink-0', isActive ? 'text-gold' : 'text-white/45')} />
+                          <span className="truncate">{i.label}</span>
+                          {/* BADGE "1 pesan" dst. di samping fitur — hilang setelah
+                              halaman fitur dibuka (auto check-link). */}
+                          {b > 0 && (
+                            <span className="ml-auto flex h-5 min-w-5 shrink-0 items-center justify-center rounded-full bg-danger px-1.5 text-[10px] font-bold text-white shadow" title={`${b} kiriman baru untuk fitur ini`}>
+                              {b > 99 ? '99+' : b}
+                            </span>
+                          )}
+                        </>
+                      )}
+                    </NavLink>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         ))}
@@ -338,67 +274,12 @@ export default function AdminLayout() {
               <Icon name="search" className="h-4 w-4" /> Cari menu atau aksi…
               <kbd className="ml-auto rounded-md border border-line bg-mist px-1.5 py-0.5 text-[10px] font-semibold text-slate-500">Ctrl K</kbd>
             </button>
-            {adminAvail && (
-              <div className="relative" data-admin-popover>
-                <button type="button" onClick={() => { setAdminOpen((o) => !o); setNotifOpen(false); setProfileOpen(false); if (!adminOpen) void loadAdminNotifs(); }} aria-label="Notifikasi kiriman publik" aria-expanded={adminOpen} className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-white text-navy hover:bg-softblue">
-                  <Icon name="bell" className="h-[18px] w-[18px]" />
-                  {adminUnread > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">{adminUnread > 99 ? '99+' : adminUnread}</span>}
-                </button>
-                {adminOpen && (
-                  <div className="fixed inset-x-2 top-[72px] z-50 flex flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-[var(--shadow-glass)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-80">
-                    <div className="flex items-center justify-between gap-2 border-b border-line px-4 py-3">
-                      <p className="text-sm font-bold text-navy">Notifikasi Kiriman</p>
-                      <button type="button" onClick={checkAllAdminNotifs} className="min-h-9 rounded-lg px-2 text-xs font-semibold text-academic hover:bg-softblue hover:underline">Tandai semua sudah dicek</button>
-                    </div>
-                    <div className="max-h-96 overflow-y-auto overscroll-contain">
-                      {adminNotifs.length === 0 ? (
-                        <p className="px-4 py-8 text-center text-sm text-muted">Tidak ada pesan baru</p>
-                      ) : (
-                        adminNotifs.map((n) => (
-                          <button key={n.id} type="button" onClick={() => void checkAdminNotif(n)} className={cn('block w-full border-b border-line/70 px-4 py-3 text-left transition-colors last:border-0 hover:bg-softblue/60', !n.is_checked && 'bg-softblue/40')}>
-                            <span className="flex items-start gap-2">
-                              {!n.is_checked && <span className="mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full bg-danger" />}
-                              <span className="min-w-0 flex-1 break-words text-[13.5px] font-bold leading-snug text-navy">{n.title}</span>
-                            </span>
-                            {n.detail && <span className="mt-0.5 block break-words text-[12.5px] leading-relaxed text-slate-600">{n.detail}</span>}
-                            <span className="mt-1 block text-[10.5px] text-muted">{timeAgo(n.created_at)}</span>
-                          </button>
-                        ))
-                      )}
-                    </div>
-                  </div>
-                )}
-              </div>
-            )}
+            {/* Lonceng notifikasi gabungan: kiriman publik utk staf + kabar
+                personal. Realtime (websocket Supabase) + push browser +
+                polling cadangan ringan — bukan lagi polling 15 detik. */}
+            <NotifBell variant="admin" tourId="bell" pathname={location.pathname} onAdminUpdate={handleAdminUpdate} />
             <div className="relative" data-admin-popover>
-              <button type="button" onClick={() => { setNotifOpen((o) => !o); setProfileOpen(false); if (!notifOpen) void loadNotifs(); }} data-tour="bell" aria-label="Notifikasi" aria-expanded={notifOpen} className="relative flex h-11 w-11 items-center justify-center rounded-xl border border-line bg-white text-navy hover:bg-softblue">
-                <Icon name="bell" className="h-[18px] w-[18px]" />
-                {unread > 0 && <span className="absolute -right-1 -top-1 flex h-5 min-w-5 items-center justify-center rounded-full bg-danger px-1 text-[10px] font-bold text-white">{unread}</span>}
-              </button>
-              {notifOpen && (
-                <div className="fixed inset-x-2 top-[72px] z-50 flex max-h-[70vh] flex-col overflow-hidden rounded-2xl border border-line bg-white shadow-[var(--shadow-glass)] sm:absolute sm:inset-x-auto sm:right-0 sm:top-12 sm:w-[360px]">
-                  <div className="flex items-center justify-between border-b border-line px-4 py-3">
-                    <p className="text-sm font-bold text-navy">Notifikasi</p>
-                    <button type="button" onClick={markAll} className="min-h-9 rounded-lg px-2 text-xs font-semibold text-academic hover:bg-softblue hover:underline">Tandai semua terbaca</button>
-                  </div>
-                  <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-                    {notifs.length === 0 ? (
-                      <p className="px-4 py-8 text-center text-sm text-muted">Belum ada notifikasi.</p>
-                    ) : (
-                      notifs.slice(0, 12).map((n) => (
-                        <div key={n.id} className={cn('border-b border-line/70 px-4 py-3 last:border-0', !n.is_read && 'bg-softblue/50')}>
-                          <p className="break-words text-[13.5px] font-semibold text-navy">{n.title}</p>
-                          <p className="mt-0.5 break-words text-[12.5px] leading-relaxed text-slate-600">{n.message}</p>
-                          <p className="mt-1 text-[10.5px] text-muted">{timeAgo(n.created_at)}</p>
-                        </div>
-                      ))
-                    )}
-                  </div>
-                </div>
-              )}
-            </div>
-            <div className="relative" data-admin-popover>
-              <button type="button" data-tour="account" onClick={() => { setProfileOpen((o) => !o); setNotifOpen(false); }} className="flex items-center gap-2 rounded-xl border border-line bg-white py-1.5 pl-1.5 pr-3 hover:bg-softblue" aria-label="Menu akun">
+              <button type="button" data-tour="account" onClick={() => setProfileOpen((o) => !o)} className="flex items-center gap-2 rounded-xl border border-line bg-white py-1.5 pl-1.5 pr-3 hover:bg-softblue" aria-label="Menu akun">
                 <Avatar name={me.profile?.full_name} src={me.profile?.avatar_url} size="sm" className="h-8 w-8 rounded-lg" />
                 <span className="hidden text-left sm:block">
                   <span className="block max-w-[140px] truncate text-[12.5px] font-semibold leading-tight text-navy">{me.profile?.full_name}</span>
