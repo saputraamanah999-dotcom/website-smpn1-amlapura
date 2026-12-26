@@ -122,14 +122,15 @@ export default async function handler(req, res) {
         return res.status(200).json({ data: sources, total: (rows || []).length });
       }
       if (req.query.id) {
-        const { data, error } = await supabase.from(def.table).select('*').eq('id', req.query.id).maybeSingle();
+        const sel = def.embed ? `*, ${def.embed}` : '*';
+        const { data, error } = await supabase.from(def.table).select(sel).eq('id', req.query.id).maybeSingle();
         if (error) throw error;
         if (!data) return fail(res, 404, 'Data tidak ditemukan.');
         return res.status(200).json({ data });
       }
       const page = Math.max(1, parseInt(req.query.page || '1', 10) || 1);
       const limit = Math.min(100, Math.max(1, parseInt(req.query.limit || '20', 10) || 20));
-      let q = supabase.from(def.table).select('*', { count: 'exact' });
+      let q = supabase.from(def.table).select(def.embed ? `*, ${def.embed}` : '*', { count: 'exact' });
       const search = clean(req.query.search || '', 80);
       if (search && def.search?.length) {
         const s = search.replace(/[,()%]/g, ' ').trim();
@@ -303,6 +304,11 @@ export default async function handler(req, res) {
       if (payload.slug) await ensureSlug(def, payload, id);
       if (resource === 'news' && payload.status === 'published' && !existing.published_at && !payload.published_at) {
         payload.published_at = new Date().toISOString();
+      }
+      // Reservasi perpustakaan: setiap kali admin mengubah keputusan, catat
+      // waktu keputusan (decided_at, kolom migrasi v11).
+      if (resource === 'reservations' && payload.status && payload.status !== existing.status) {
+        payload.decided_at = new Date().toISOString();
       }
       if (def.versioned && (payload.title !== undefined || payload.body !== undefined)) {
         await supabase.from('content_revisions').insert({ resource, resource_id: id, title: existing.title || '', body: existing.body || '', snapshot: existing, edited_by: ctx.user.email });

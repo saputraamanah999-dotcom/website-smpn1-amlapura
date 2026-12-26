@@ -61,7 +61,7 @@ export function LibraryPage() {
           <div className="text-white/70"><Breadcrumbs items={[{ label: 'Beranda', to: '/' }, { label: 'Perpustakaan' }]} /></div>
           <p className="mt-4 inline-flex items-center gap-2 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-[10.5px] font-bold uppercase tracking-[0.16em] text-gold"><Icon name="library" className="h-3.5 w-3.5" /> Perpustakaan Digital &amp; Fisik</p>
           <h1 className="hero-title mt-3 text-balance font-bold leading-[1.08]">Perpustakaan SMP Negeri 1 Amlapura</h1>
-          <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-white/80">Telusuri katalog koleksi buku, cek ketersediaan eksemplar, dan ajukan reservasi melalui portal akun sekolah.</p>
+          <p className="mt-3 max-w-2xl text-[15px] leading-relaxed text-white/80">Telusuri katalog koleksi buku, cek ketersediaan eksemplar, dan ajukan peminjaman langsung dari halaman buku — tanpa perlu login.</p>
           <form onSubmit={(e) => { e.preventDefault(); }} className="mt-5 flex max-w-xl flex-col gap-2 sm:flex-row" role="search">
             <div className="relative flex-1">
               <Icon name="search" className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-400" />
@@ -185,7 +185,7 @@ export function LibraryPage() {
           <div className="grid gap-5 md:grid-cols-3">
             {[
               { icon: 'search', title: '1. Telusuri Katalog', desc: 'Cari buku berdasarkan judul, penulis, kategori, atau ketersediaan eksemplar.' },
-              { icon: 'book-user', title: '2. Ajukan Reservasi', desc: 'Masuk ke portal akun sekolah, buka detail buku, lalu pilih "Ajukan Reservasi". Pustakawan akan menyiapkan buku.' },
+              { icon: 'book-user', title: '2. Isi Formulir Peminjaman', desc: 'Buka detail buku, klik "Ajukan Peminjaman", lalu isi nama, kelas, dan kontak — TANPA perlu login. Pustakawan akan menyiapkan buku dan menghubungi Anda.' },
               { icon: 'library', title: '3. Ambil & Kembalikan', desc: 'Ambil buku di perpustakaan sesuai jam layanan. Pustakawan mencatat peminjaman dan pengembalian.' },
             ].map((s) => (
               <Card key={s.title} className="p-6">
@@ -259,20 +259,20 @@ export function BookDetail() {
               </div>
               <p className="mt-2 text-3xl font-bold text-navy">{b.available_copies ?? 0}<span className="text-base font-semibold text-muted"> / {b.total_copies ?? 0}</span></p>
               <p className="text-xs text-muted">eksemplar tersedia</p>
-              {!user ? (
+              {!user || !can('portal.use') ? (
                 /* PINJAM TANPA AKUN: wajib isi data diri dulu (permintaan
-                   perpustakaan — bu Ibu pustakawan). Data masuk ke panel admin. */
+                   perpustakaan — bu Ibu pustakawan). Data masuk ke panel admin.
+                   Berlaku juga untuk pengunjung login yang belum punya akses
+                   portal, supaya tidak ada jalan buntu "harus login". */
                 <Button className="mt-4 w-full" size="sm" onClick={() => setBorrowOpen(true)}>
                   <Icon name="book-user" className="h-4 w-4" /> Ajukan Peminjaman
                 </Button>
-              ) : !can('portal.use') ? (
-                <p className="mt-4 rounded-xl bg-mist px-3 py-2 text-xs text-muted">Akun Anda belum memiliki akses portal. Hubungi admin sekolah.</p>
               ) : (
                 <Button className="mt-4 w-full" size="sm" onClick={reserve} loading={busy} disabled={reserved}>
                   <Icon name="book-user" className="h-4 w-4" /> {reserved ? 'Reservasi terkirim' : 'Ajukan Reservasi'}
                 </Button>
               )}
-              {!user && <p className="mt-3 text-[11.5px] leading-relaxed text-muted">Tanpa akun pun bisa: isi nama, kelas/status, dan kontak — pustakawan akan menghubungi saat buku siap diambil.</p>}
+              <p className="mt-3 text-[11.5px] leading-relaxed text-muted">Tanpa akun pun bisa: isi nama, kelas/status, dan kontak — pustakawan akan menghubungi saat buku siap diambil.</p>
             </Card>
             {digital.length > 0 && (
               <Card className="mt-5 p-5">

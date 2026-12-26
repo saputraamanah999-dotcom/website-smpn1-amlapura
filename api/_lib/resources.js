@@ -29,7 +29,7 @@ export const RESOURCES = {
     req: ['name'], search: ['name', 'position'], order: 'sort_order', asc: true, publishCol: 'is_published',
   },
   book_digital: {
-    table: 'book_digital', perm: 'library.manage',
+    table: 'book_digital', perm: 'library.manage', embed: 'books(id,title)',
     cols: { book_id: T.int, label: T.text, file_url: T.text, is_public: T.bool },
     req: ['book_id', 'file_url'], search: ['label'], order: 'created_at',
   },
@@ -102,8 +102,14 @@ export const RESOURCES = {
   schedules: { table: 'schedules', perm: 'academics.manage', cols: { class_id: T.int, subject_id: T.int, teacher_id: T.text, teacher_name: T.text, day: T.text, start_time: T.text, end_time: T.text, room: T.text }, req: ['class_id', 'subject_id', 'day', 'start_time', 'end_time'], search: ['day', 'room', 'teacher_name'], order: 'day' },
   students: { importable: true, table: 'students', perm: 'academics.manage', cols: { user_id: T.text, nis: T.text, nisn: T.text, full_name: T.text, gender: T.text, class_id: T.int, guardian_name: T.text, guardian_phone: T.text, status: T.text }, req: ['full_name'], search: ['full_name', 'nis', 'nisn'], order: 'full_name', asc: true },
   guardian_students: { table: 'guardian_students', perm: 'academics.manage', cols: { guardian_user_id: T.text, student_id: T.int, relation: T.text, is_verified: T.bool }, req: ['guardian_user_id', 'student_id'], search: [], order: 'created_at' },
-  loans: { table: 'loans', perm: 'library.manage', cols: { notes: T.text, due_at: T.date, status: T.text }, req: [], search: ['borrower_name'], order: 'created_at', statusCol: 'status', statuses: ['borrowed', 'returned', 'overdue'] },
-  reservations: { table: 'reservations', perm: 'library.manage', cols: { status: T.text, notes: T.text }, req: [], search: ['borrower_name'], order: 'created_at', statusCol: 'status', statuses: ['pending', 'ready', 'fulfilled', 'cancelled'] },
+  loans: { table: 'loans', perm: 'library.manage', cols: { notes: T.text, due_at: T.date, status: T.text }, req: [], search: ['borrower_name'], order: 'created_at', statusCol: 'status', statuses: ['borrowed', 'returned', 'overdue'], embed: 'books(id,title)' },
+  // Keputusan reservasi: admin hanya boleh mengubah status (keputusan),
+  // buku (menautkan ke katalog bila pengajuan judul bebas), dan catatan admin.
+  // Data diri peminjam (nama/kelas/kontak/judul bebas) diisi pengunjung
+  // publik dan sengaja tidak bisa diubah admin (tidak ada di cols).
+  // statuses mencakup rejected/returned (migrasi v11) — sebelumnya server
+  // menolak keputusan "Ditolak"/"Sudah kembali" dengan "Status tidak dikenal".
+  reservations: { table: 'reservations', perm: 'library.manage', cols: { status: T.text, notes: T.text, book_id: T.int }, req: [], search: ['borrower_name'], order: 'created_at', statusCol: 'status', statuses: ['pending', 'ready', 'fulfilled', 'cancelled', 'rejected', 'returned'], embed: 'books(id,title)' },
   incoming_letters: { table: 'incoming_letters', perm: 'operations.manage', cols: { letter_no: T.text, received_date: T.text, sender: T.text, subject: T.text, category: T.text, file_url: T.text, disposition: T.text, status: T.text }, req: ['subject'], search: ['letter_no', 'sender', 'subject'], order: 'received_date' },
   outgoing_letters: { table: 'outgoing_letters', perm: 'operations.manage', cols: { letter_no: T.text, date: T.text, recipient: T.text, subject: T.text, body: T.html, signer: T.text, status: T.text, file_url: T.text }, req: ['subject'], search: ['letter_no', 'recipient', 'subject'], order: 'date' },
   meetings: { table: 'meetings', perm: 'operations.manage', cols: { title: T.text, date: T.text, agenda: T.text, attendees: T.text, minutes: T.text, decisions: T.text, follow_up: T.text, file_url: T.text }, req: ['title'], search: ['title', 'agenda'], order: 'date' },

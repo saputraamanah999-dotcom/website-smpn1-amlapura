@@ -539,7 +539,7 @@ export const RESOURCE_CONFIGS: Record<string, ResourceConfig> = {
   },
   reservations: {
     resource: 'reservations', title: 'Pengajuan Peminjaman', icon: 'book-user', perm: 'library.manage', statusField: 'status', statuses: ['pending', 'ready', 'fulfilled', 'cancelled', 'rejected', 'returned'], canCreate: false,
-    description: 'Pengajuan peminjaman buku (dari portal maupun pengunjung tanpa akun). Keputusan Terima/Tolak di sini; peminjam tahu hasilnya lewat kontak yang diisinya.',
+    description: 'Pengajuan peminjaman buku dari pengunjung TANPA login maupun portal. Admin cukup mengambil KEPUTUSAN (status) — data diri peminjam sudah diisi sendiri oleh pengunjung dan hanya bisa dibaca.',
     columns: [
       { key: 'borrower_name', label: 'Peminjam', render: (r) => <span className="font-semibold text-navy">{r.borrower_name}{r.borrower_kind ? <span className="ml-1.5 rounded-full bg-softblue px-1.5 py-0.5 text-[10px] font-bold uppercase text-academic">{r.borrower_kind}</span> : null}</span> },
       { key: 'borrower_class', label: 'Kelas', render: (r) => r.borrower_class || '—' },
@@ -550,11 +550,17 @@ export const RESOURCE_CONFIGS: Record<string, ResourceConfig> = {
     ],
     filters: [{ key: 'status', label: 'Status', options: STATUS_OPTS(['pending', 'ready', 'fulfilled', 'cancelled', 'rejected', 'returned']) }],
     fields: [
-      { name: 'status', label: 'Keputusan / Status', type: 'select', options: STATUS_OPTS(['pending', 'ready', 'fulfilled', 'cancelled', 'rejected', 'returned']), hint: 'ready = disetujui & siap diambil · rejected = ditolak · returned = sudah dikembalikan' },
-      { name: 'borrower_class', label: 'Kelas', type: 'text' },
-      { name: 'borrower_contact', label: 'Kontak peminjam', type: 'text' },
-      { name: 'book_title', label: 'Judul buku (bila di luar katalog)', type: 'text' },
-      { name: 'notes', label: 'Catatan', type: 'textarea', rows: 3 },
+      // KEPUTUSAN ADMIN — satu-satunya hal yang harus diisi admin di sini.
+      { name: 'status', label: 'Keputusan (isi admin)', type: 'select', options: STATUS_OPTS(['pending', 'ready', 'fulfilled', 'cancelled', 'rejected', 'returned']), hint: 'ready = disetujui & siap diambil · fulfilled = sudah dipinjam · rejected = ditolak · returned = sudah dikembalikan' },
+      // Buku terintegrasi katalog: pilih dari daftar buku yang ada.
+      { name: 'book_id', label: 'Buku dari katalog', type: 'relation', optionsFrom: 'books', optionLabel: 'title', hint: 'Bila pengajuan menulis judul bebas, pilih buku yang cocok di sini agar terhitung dalam katalog.' },
+      // Data diri peminjam — diisi pengunjung saat mengajukan, READ-ONLY.
+      { name: 'borrower_name', label: 'Nama peminjam (isi pengunjung)', type: 'readonly' },
+      { name: 'borrower_kind', label: 'Status peminjam (isi pengunjung)', type: 'readonly', hint: 'siswa / guru / umum — bukan yang diisi admin' },
+      { name: 'borrower_class', label: 'Kelas (isi pengunjung)', type: 'readonly', hint: 'Diisi peminjam saat mengajukan; admin tidak perlu mengisi.' },
+      { name: 'borrower_contact', label: 'Kontak peminjam (isi pengunjung)', type: 'readonly', hint: 'WhatsApp/email untuk menghubungi saat buku siap.' },
+      { name: 'book_title', label: 'Judul buku di luar katalog (isi pengunjung)', type: 'readonly', hint: 'Kosong berarti pengajuan memakai buku dari katalog.' },
+      { name: 'notes', label: 'Catatan dari peminjam', type: 'readonly', hint: 'Catatan kebutuhan peminjam, mis. “butuh untuk tugas PPKn”.' },
     ],
   },
   incoming_letters: {
